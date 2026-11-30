@@ -204,6 +204,8 @@ body.big .lot{grid-template-columns:minmax(0,340px) minmax(0,1fr);font-size:20px
 body.big .lot h2{font-size:clamp(40px,6vw,84px)}
 body.big .bid .amt{font-size:clamp(80px,12vw,170px)}
 body.big .exitbig{display:block}
+.arow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;margin-bottom:10px}.arow label{display:grid;gap:4px;font-size:13px;font-weight:600}.arow input{width:100%}@media(max-width:600px){.arow{grid-template-columns:1fr 1fr}.arow label:first-child{grid-column:1/-1}}
+.pdfopts{display:grid;gap:8px}.pdfopts button{display:grid;gap:2px;text-align:left;padding:10px 14px;min-height:56px}.pdfopts small{font-weight:400;opacity:.8;font-size:12.5px}
 .exitbig{display:none;position:fixed;right:12px;bottom:12px;z-index:5;opacity:.6}
 
 /* TV / cast layout: fixed 1920x1080 stage scaled to any screen */
@@ -354,8 +356,8 @@ const DB={db:null,
 };
 let bc=null;try{bc=new BroadcastChannel(KEY)}catch(e){}
 let saveT=null;
-function save(){if(typeof vaultSoon==='function')vaultSoon();clearTimeout(saveT);saveT=setTimeout(async()=>{const ok=await DB.put(S);if(!ok)toast('Could not save on this device — export a backup');bc&&bc.postMessage('changed')},150)}
-function commit(fn,lite){if(ROLE==='admin'&&ADMX.mode==='standby'){toast('Standby — take control first');render();return}fn(S);if(ROLE==='admin'){lvPush(lite);save()}render()}
+function save(){if(ROLE==='admin'&&ADMX.mode==='helper'){helperFlush();return}if(ROLE==='admin')vaultSoon();clearTimeout(saveT);saveT=setTimeout(async()=>{const ok=await DB.put(S);if(!ok)toast('Could not save on this device — export a backup');bc&&bc.postMessage('changed')},150)}
+function commit(fn,lite){if(ROLE==='admin'&&ADMX.mode==='helper'&&!ADMX.base){toast('Data is still loading');return}fn(S);if(ROLE==='admin'){lvPush(lite);save()}render()}
 if(bc&&ROLE!=='owner'&&!JOIN) bc.onmessage=async()=>{const v=await DB.get();if(v){S=v;render()}};
 
 /* ---------- live sync (Firebase Realtime Database) ---------- */
@@ -372,8 +374,8 @@ async function lvConnect(c,L){
  LV.on=true;
 }
 const liveL=()=>S.liveCfg&&S.liveCfg.L;
-function pubTeams(){return S.teams.map(t=>({id:t.id,name:t.name,owner:t.owner||'',color:t.color||'',logo:t.logo||'',uh:t.user?hash(liveL()+'|u|'+norm(t.user)):'',ph:t.pass?hash(liveL()+'|'+t.id+'|'+String(t.pass).trim()):''}))}
-function lvPush(lite){if(ROLE!=='admin'||!LV.on||!LV.root||ADMX.mode==='pending'||ADMX.mode==='standby')return;
+function pubTeams(){return S.teams.map(t=>({id:t.id,name:t.name,owner:t.owner||'',ownerAge:+t.ownerAge||0,color:t.color||'',logo:t.logo||'',uh:t.user?hash(liveL()+'|u|'+norm(t.user)):'',ph:t.pass?hash(liveL()+'|'+t.id+'|'+String(t.pass).trim()):''}))}
+function lvPush(lite){if(ROLE!=='admin'||!LV.on||!LV.root||ADMX.mode==='pending'||ADMX.mode==='helper')return;
  const sec=lite?{sales:S.sales||{},live:S.live||null}:{cfg:S.cfg,teams:pubTeams(),players:S.players.map(({phone,note,regAs,seq,...q})=>q).sort((a,b)=>(+a.no||0)-(+b.no||0)),sales:S.sales||{},live:S.live||null};
  for(const k in sec){const j=JSON.stringify(sec[k]??null);if(LV.pushed[k]===j)continue;LV.pushed[k]=j;
   LV.root.child('state/'+k).set(JSON.parse(j)).catch(()=>{LV.pushed[k]=null;toast('Live sync failed — check internet')})}}
@@ -384,7 +386,7 @@ function lvAdminListen(){
 }
 function onlineCount(tid){return Object.keys((LV.pres||{})[tid]||{}).length}
 function onReq(id,r){
- const ref=LV.root.child('req/'+id);if(!r||r.res||ADMX.mode==='standby'||ADMX.mode==='pending')return;
+ const ref=LV.root.child('req/'+id);if(!r||r.res||ADMX.mode==='helper'||ADMX.mode==='pending')return;
  const reply=res=>{ref.child('res').set(res).catch(()=>{});setTimeout(()=>ref.remove().catch(()=>{}),8000)};
  if(now()-(+r.ts||0)>20000)return reply('expired');
  const t=S.teams.find(x=>x.id===r.team);
@@ -410,74 +412,101 @@ function stopLive(){if(LV.db){try{LV.root.child('req').off();LV.root.child('pres
 function liveBase(){const u=(S.liveCfg&&S.liveCfg.url)||(BAKED&&BAKED.url)||'';if(u)return u.split('#')[0];return /^https?:/.test(location.protocol)?location.href.split('#')[0]:''}
 function joinLink(r,tid){const c=S.liveCfg;if(BAKED&&c.L===BAKED.L&&c.fb.databaseURL===BAKED.fb.databaseURL)return liveBase()+(r==='s'?'#screen':'');return liveBase()+'#j='+b64u({c:c.fb,l:c.L,r})}
 function liveStatus(){const w=$('#who');if(!w)return;
- if(ROLE==='admin')w.textContent=ADMX.mode==='standby'?'Standby · watching only':LV.on?`LIVE · code ${liveL()} · ${S.teams.filter(t=>onlineCount(t.id)).length}/${S.teams.length} owners online${LV.conn?'':' · reconnecting…'}`:'Offline · saved on this device';
+ if(ROLE==='admin')w.textContent=ADMX.mode==='helper'?`Helper · ${ADMX.lock&&ADMX.lock.who?esc(ADMX.lock.who)+' is running the auction':'auction not running'}`:LV.on?`${BAKED?esc(meName())+' · ':''}LIVE · code ${liveL()} · ${S.teams.filter(t=>onlineCount(t.id)).length}/${S.teams.length} owners online${LV.conn?'':' · reconnecting…'}`:'Offline · saved on this device';
  else w.textContent=LV.conn?'Live · connected':'Connecting…';
  document.body.classList.toggle('islive',!!LV.on)}
 
 
-/* ---------- multi-device admin: shared login, encrypted backup, one controlling device ---------- */
+/* ---------- organisers: several admin logins, one device runs the auction, others help ---------- */
 const DEV=(()=>{try{let d=localStorage.getItem('stl-dev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('stl-dev',d)}return d}catch(e){return 'x'+Math.random().toString(36).slice(2,9)}})();
-const devName=()=>{const u=navigator.userAgent;return (/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'Android phone':'Android tablet'):/Windows/.test(u)?'Windows laptop/PC':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux computer':'another device')};
-const ADMX={mode:BAKED?'pending':'solo',vk:null,salt:'',lock:null,mir:{live:null,sales:{},players:[]},vt:null,busy:false};
+const devName=()=>{const u=navigator.userAgent;return (/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'Android phone':'Android tablet'):/Windows/.test(u)?'Windows laptop':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux computer':'another device')};
+const ADMX={mode:BAKED?'pending':'solo',K:null,kid:'',lock:null,vt:null,busy:false,priv:null,st:{sales:{},live:null,players:[],teams:[]},base:null,pend:new Map(),ft:null,admJ:'',wc:{}};
+const meU=()=>{try{return localStorage.getItem(ADMK+':me')||(admCred()||{}).u||''}catch(e){return ''}};
+const meName=()=>{const u=norm(meU()),a=(S&&S.admins||[]).find(x=>norm(x.u)===u);return a&&a.name||meU()||'organiser'};
 const u8b64=b=>{const a=new Uint8Array(b);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
 const b64u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function vkDerive(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pw).trim()),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64u8(salt),iterations:120000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
-async function vkKeep(k,salt){ADMX.vk=k;ADMX.salt=salt;try{localStorage.setItem(ADMK+':vk',JSON.stringify({salt,k:u8b64(await crypto.subtle.exportKey('raw',k))}))}catch(e){}}
-async function vkLoad(){try{const v=JSON.parse(localStorage.getItem(ADMK+':vk')||'null');if(!v)return;ADMX.vk=await crypto.subtle.importKey('raw',b64u8(v.k),'AES-GCM',true,['encrypt','decrypt']);ADMX.salt=v.salt}catch(e){ADMX.vk=null}}
-async function vEnc(o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},ADMX.vk,new TextEncoder().encode(JSON.stringify(o)));return{iv:u8b64(iv),ct:u8b64(ct)}}
-async function vDec(v,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u8(v.iv)},k||ADMX.vk,b64u8(v.ct));return JSON.parse(new TextDecoder().decode(pt))}
 const newSalt=()=>u8b64(crypto.getRandomValues(new Uint8Array(16)));
-function vaultData(){const o=JSON.parse(JSON.stringify(S));delete o.liveCfg;o.players=(o.players||[]).map(({photo,...q})=>q);o.teams=(o.teams||[]).map(({logo,...t})=>t);return o}
-function vaultSoon(){if(ADMX.mode!=='active'||!ADMX.vk||!LV.root)return;clearTimeout(ADMX.vt);ADMX.vt=setTimeout(vaultNow,1500)}
-async function vaultNow(){if(ADMX.mode!=='active'||!ADMX.vk||!LV.root)return;try{const e=await vEnc(vaultData());await LV.root.child('vault').set({...e,salt:ADMX.salt,at:LV.fb.database.ServerValue.TIMESTAMP,by:devName()})}catch(e){}}
-async function admPublish(){const c=admCred();if(!LV.root||!c||!ADMX.salt)return;try{await LV.root.child('adm').set({u:c.u,ph:c.ph,salt:ADMX.salt})}catch(e){}}
-async function admRemote(){if(!LV.root)return null;try{const v=(await LV.root.child('adm').once('value')).val();return v&&v.u&&v.ph?v:null}catch(e){return null}}
+async function pwKey(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pw).trim()),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64u8(salt),iterations:120000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
+async function aesEnc(k,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));return{iv:u8b64(iv),ct:u8b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes))}}
+async function aesDec(k,v){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u8(v.iv)},k,b64u8(v.ct)))}
+async function setK(raw){ADMX.K=await crypto.subtle.importKey('raw',raw,'AES-GCM',true,['encrypt','decrypt']);ADMX.kid=hashA(u8b64(raw)).slice(0,12);try{localStorage.setItem(ADMK+':vk',JSON.stringify({k:u8b64(raw)}))}catch(e){}}
+async function loadK(){try{const v=JSON.parse(localStorage.getItem(ADMK+':vk')||'null');if(v&&v.k)await setK(b64u8(v.k))}catch(e){ADMX.K=null}}
+async function rawK(){return new Uint8Array(await crypto.subtle.exportKey('raw',ADMX.K))}
+async function encO(o){const e=await aesEnc(ADMX.K,new TextEncoder().encode(JSON.stringify(o)));return{...e,kid:ADMX.kid}}
+async function decO(v){return JSON.parse(new TextDecoder().decode(await aesDec(ADMX.K,v)))}
+async function once(p){try{return (await LV.root.child(p).once('value')).val()}catch(e){return null}}
+/* admin accounts: S.admins (private, in the vault) -> public 'adms' entries that wrap the shared key */
+function admList(){return (S.admins||[]).filter(a=>norm(a.u)&&String(a.pass||'').trim().length>=4)}
+async function admsPublish(force){if(ADMX.mode!=='active'||!ADMX.K||!LV.root)return;const j=JSON.stringify(admList().map(a=>[norm(a.u),String(a.pass).trim(),a.name||'']))+ADMX.kid;if(!force&&j===ADMX.admJ)return;ADMX.admJ=j;
+ const raw=await rawK(),out={};for(const a of admList()){const u=norm(a.u),pw=String(a.pass).trim(),ck=u+'|'+pw+'|'+ADMX.kid;let e=ADMX.wc[ck];if(!e){const salt=newSalt(),w=await aesEnc(await pwKey(pw,salt),raw);e=ADMX.wc[ck]={u,ph:admHash(u,pw),salt,iv:w.iv,ct:w.ct,kid:ADMX.kid}}out[a.id]={...e,nm:a.name||''}}
+ try{await LV.root.child('adms').set(out);await LV.root.child('adm').remove()}catch(e){toast('Could not update organiser logins online')}}
+async function admTry(u,pw){u=norm(u);pw=String(pw||'').trim();const ads=await once('adms');
+ if(ads&&Object.keys(ads).length){const e=Object.values(ads).find(x=>x&&x.u===u&&x.ph===admHash(u,pw));if(!e)return false;try{if(window.crypto&&crypto.subtle){await setK(await aesDec(await pwKey(pw,e.salt),e))}}catch(err){}return true}
+ const old=await once('adm');if(old&&old.u&&old.ph){if(norm(old.u)!==u||old.ph!==admHash(u,pw))return false;try{const k=await pwKey(pw,old.salt);await setK(new Uint8Array(await crypto.subtle.exportKey('raw',k)))}catch(err){}return true}
+ const c=admCred();return !!(c&&norm(c.u)===u&&admHash(u,pw)===c.ph)}
+/* vault = full private data, encrypted with the shared key */
+function vaultData(){const o=JSON.parse(JSON.stringify({...S,players:S.players.map(({photo,...q})=>q),teams:S.teams.map(({logo,...t})=>t)}));delete o.liveCfg;delete o._got;return o}
+function vaultSoon(){if(ADMX.mode!=='active'||!ADMX.K||!LV.root)return;clearTimeout(ADMX.vt);ADMX.vt=setTimeout(vaultNow,1200)}
+async function vaultNow(){clearTimeout(ADMX.vt);if(ADMX.mode!=='active'||!ADMX.K||!LV.root)return;try{await LV.root.child('vault').set({...(await encO(vaultData())),at:LV.fb.database.ServerValue.TIMESTAMP,dev:DEV,by:meName()});admsPublish();if(ADMX.lock&&ADMX.lock.dev===DEV&&ADMX.lock.who!==meName())LV.root.child('lock/who').set(meName())}catch(e){}}
+/* changes made by helper devices travel as encrypted patches */
+const pj=o=>JSON.stringify(o??null);
+function snapS(){const m=x=>Object.fromEntries((x||[]).map(o=>{const{photo,logo,...r}=o;return [o.id,{j:pj(r),ph:photo,lg:logo}]}));return{players:m(S.players),teams:m(S.teams),tord:pj(S.teams.map(t=>t.id)),sales:Object.fromEntries(Object.entries(S.sales||{}).map(([k,v])=>[k,pj(v)])),cfg:pj(S.cfg),admins:pj(S.admins||[]),live:pj(S.live),seqv:S.seqv}}
+function diffS(b){const P={};const dl=(k)=>{const cur=Object.fromEntries((S[k]||[]).map(o=>[o.id,o])),up=[],del=[];for(const id in cur){const{photo,logo,...r}=cur[id],o=b[k][id];if(!o||o.j!==pj(r)||o.ph!==photo||o.lg!==logo)up.push(cur[id])}for(const id in b[k])if(!cur[id])del.push(id);if(up.length||del.length)P[k]={up,del}};
+ dl('players');dl('teams');if(pj(S.teams.map(t=>t.id))!==b.tord)(P.teams=P.teams||{up:[],del:[]}).ord=S.teams.map(t=>t.id);
+ const ss={};const cs=S.sales||{};for(const k in cs)if(b.sales[k]!==pj(cs[k]))ss[k]=cs[k];for(const k in b.sales)if(!(k in cs))ss[k]=null;if(Object.keys(ss).length)P.sales=ss;
+ if(pj(S.cfg)!==b.cfg)P.cfg=S.cfg;if(pj(S.admins||[])!==b.admins)P.admins=S.admins||[];if(pj(S.live)!==b.live)P.live=S.live??null;if(S.seqv!==b.seqv)P.seqv=S.seqv;return Object.keys(P).length?P:null}
+function applyP(s,P){const ml=(k)=>{if(!P[k])return;const m=new Map((s[k]||[]).map(o=>[o.id,o]));(P[k].up||[]).forEach(o=>m.set(o.id,o));(P[k].del||[]).forEach(id=>m.delete(id));let l=[...m.values()];if(P[k].ord){const ix=new Map(P[k].ord.map((id,i)=>[id,i]));l.sort((a,b)=>(ix.has(a.id)?ix.get(a.id):1e9)-(ix.has(b.id)?ix.get(b.id):1e9))}s[k]=l};
+ ml('players');ml('teams');if(P.sales){s.sales=s.sales||{};for(const k in P.sales){if(P.sales[k]==null)delete s.sales[k];else s.sales[k]=P.sales[k]}}
+ if(P.cfg)s.cfg=P.cfg;if(P.admins)s.admins=P.admins;if('live' in P)s.live=P.live;if(P.seqv!==undefined)s.seqv=P.seqv}
+function helperFlush(){clearTimeout(ADMX.ft);ADMX.ft=setTimeout(async()=>{if(ADMX.mode!=='helper'||!ADMX.base||!ADMX.K)return;const P=diffS(ADMX.base);if(!P)return;ADMX.base=snapS();
+ try{const ref=LV.root.child('aop').push();ADMX.pend.set(ref.key,P);await ref.set({...(await encO(P)),by:meName(),ts:LV.fb.database.ServerValue.TIMESTAMP})}catch(e){toast('Could not send the change — check internet')}},350)}
+async function onAop(key,v){if(ADMX.mode!=='active'||!v||!v.ct)return;const ref=LV.root.child('aop/'+key);let P=null;try{P=await decO(v)}catch(e){}
+ if(P){commit(s=>applyP(s,P));toast('Change saved from '+(v.by||'another organiser'));await vaultNow()}else toast('A change from another device could not be read — ask them to log in again');ref.remove().catch(()=>{})}
+/* modes */
 async function admStart(){
- await vkLoad();
- let lk=null;try{lk=(await LV.root.child('lock').once('value')).val()}catch(e){}
- ADMX.lock=lk;const hasData=(S.players||[]).length>0;
- if(lk&&lk.dev&&lk.dev!==DEV)return goStandby();
- if(!hasData){let busy=true;try{const vs=(await LV.root.child('vault').once('value')).val(),pl=(await LV.root.child('state/players').once('value')).val();busy=!!(vs&&vs.ct)||arr(pl).length>0}catch(e){}if(busy)return goStandby()}
- let ok=true;try{const r=await LV.root.child('lock').transaction(c=>(!c||!c.dev||c.dev===DEV)?{dev:DEV,nm:devName(),at:Date.now()}:undefined);ok=r.committed}catch(e){}
- if(!ok)return goStandby();
- goActive();
+ await loadK();
+ const lk=await once('lock');ADMX.lock=lk;const vs=await once('vault');const hasData=(S.players||[]).length>0;
+ if(lk&&lk.dev&&lk.dev!==DEV)return goHelper();
+ if(!lk&&vs&&vs.dev&&vs.dev!==DEV)return goHelper();
+ if(!hasData){const pl=await once('state/players');if(vs&&vs.ct||arr(pl).length)return goHelper()}
+ let ok=true;try{const r=await LV.root.child('lock').transaction(c=>(!c||!c.dev||c.dev===DEV)?{dev:DEV,nm:devName(),who:meName(),at:Date.now()}:undefined);ok=r.committed}catch(e){}
+ if(!ok)return goHelper();goActive();
 }
-function lockWatch(){if(lockWatch.on)return;lockWatch.on=true;LV.root.child('lock').on('value',s=>{const v=s.val();ADMX.lock=v;if(ADMX.mode==='active'&&v&&v.dev&&v.dev!==DEV){goStandby();toast('Control moved to '+(v.nm||'another device'))}else if(ADMX.mode==='standby')render()})}
-async function goActive(){ADMX.mode='active';lockWatch();lvAdminListen();LV.pushed={};lvPush();render();liveStatus();
- if(!ADMX.vk)setTimeout(askVaultPw,600);else{const r=await admRemote();if(!r||r.salt!==ADMX.salt||r.ph!==(admCred()||{}).ph)admPublish();vaultNow()}}
-function goStandby(){ADMX.mode='standby';try{LV.root.child('req').off()}catch(e){}lockWatch();
- if(!goStandby.on){goStandby.on=true;['live','sales','players'].forEach(k=>LV.root.child('state/'+k).on('value',s=>{let v=s.val();if(k==='players')v=arr(v);if(k==='sales')v=v||{};if(k==='live'&&v)v={...v,bids:arr(v.bids)};ADMX.mir[k]=v;if(ADMX.mode==='standby')render()}))}
- render();liveStatus()}
-function vStandby(){const m=ADMX.mir,lk=ADMX.lock,pm=Object.fromEntries((m.players||[]).map(p=>[p.id,p])),L=m.live,p=L&&pm[L.pid],b=L&&(L.bids||[]),ld=b&&b.length?b[b.length-1]:null,tm=TM();
- const sold=Object.values(m.sales||{}).filter(x=>x.status==='sold').length;
- const other=lk&&lk.dev&&lk.dev!==DEV;
- return `<div class="own-wrap" style="max-width:560px"><img class="biglogo" src="${STL_LOGO}" alt=""><h2 class="oh" style="text-align:center">Admin — standby</h2>
- <p>${other?`The auction is being controlled from <b>${esc(lk.nm||'another device')}</b>${lk.at?` (since ${new Date(lk.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})})`:''}.`:'This device has no auction data yet.'} This device is only watching, so nothing gets overwritten.</p>
- <div class="panel" style="margin:12px 0"><b>Now on the block:</b> ${p?`#${esc(p.no)} ${esc(p.name)} — ${L.status==='open'?(ld?cr(ld.amt)+' by '+esc((tm[ld.team]||{}).name||''):'waiting for first bid'):esc(L.status)}`:'nobody'}<br><span class="m">${sold} sold so far</span></div>
- <p class="m">Take control only if the other device has stopped working or you want to run the auction from here. The other device will switch to standby.</p>
- <div class="row2"><button class="b-main" data-act="takeAsk">Take control on this device</button><button class="b-sec" data-act="admOut">Log out</button></div></div>`}
-function askVaultPw(){if(ADMX.mode!=='active'||ADMX.vk||document.getElementById('vpw'))return;
- modal(`<h3>One-time step: confirm admin password</h3><p>Needed so the organiser login also works on other devices (backup laptop / phone). Type the admin password you use on this device.</p><input id="vpw" type="password" autocomplete="current-password" style="width:100%"><div class="row2"><button class="b-sec" data-act="close">Later</button><button class="b-main" data-act="vpwGo">Confirm</button></div>`)}
-async function adoptKey(pw){const c=admCred();if(!c||admHash(c.u,pw)!==c.ph)return false;const r=await admRemote();const salt=r&&r.ph===c.ph&&r.salt?r.salt:newSalt();await vkKeep(await vkDerive(pw,salt),salt);await admPublish();vaultNow();return true}
-async function takeCtl(pw){
- if(ADMX.busy)return;ADMX.busy=true;try{
- const r=await admRemote();
- let key=ADMX.vk;
- const vs=(await LV.root.child('vault').once('value')).val();
- if(!vs||!vs.ct){toast('No online backup yet. Open the app once on the main admin device (with internet) and confirm the password there.');return}
- if(!key||ADMX.salt!==vs.salt){if(!pw){askTakePw();return}key=await vkDerive(pw,vs.salt)}
- let full;try{full=await vDec(vs,key)}catch(e){toast(pw?'Wrong password':'Please enter the admin password');ADMX.vk=null;askTakePw();return}
- await vkKeep(key,vs.salt);
- const st=(await LV.root.child('state').once('value')).val()||{};
- const ph=Object.fromEntries(arr(st.players).map(p=>[p.id,p.photo||''])),lg=Object.fromEntries(arr(st.teams).map(t=>[t.id,t.logo||'']));
- full.players=(full.players||[]).map(p=>({...p,photo:ph[p.id]||''}));full.teams=(full.teams||[]).map(t=>({...t,logo:lg[t.id]||''}));
- full.sales=st.sales||{};full.live=st.live?{...st.live,bids:arr(st.live.bids)}:null;
- full.liveCfg=S.liveCfg;S=full;S.cfg={...SEED.cfg,...S.cfg};bakeLive();await DB.put(S);
- if(r&&r.u&&r.ph){try{localStorage.setItem(ADMK+':cred',JSON.stringify({u:r.u,ph:r.ph}))}catch(e){}}
- await LV.root.child('lock').set({dev:DEV,nm:devName(),at:LV.fb.database.ServerValue.TIMESTAMP});
- closeModal();toast('You are now controlling the auction');goActive();
- }finally{ADMX.busy=false}}
-function askTakePw(){modal(`<h3>Take control on this device?</h3><p>Enter the admin password. The device controlling now will switch to standby. All players, teams, owner logins, results and the auction order come from the online backup.</p><input id="tpw" type="password" autocomplete="current-password" style="width:100%"><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-main" data-act="takeGo">Take control</button></div>`)}
+function lockWatch(){if(lockWatch.on)return;lockWatch.on=true;LV.root.child('lock').on('value',s=>{const v=s.val();ADMX.lock=v;if(ADMX.mode==='active'&&v&&v.dev&&v.dev!==DEV){goHelper();toast((v.who||'Another organiser')+' is running the auction now')}else{liveStatus();if(ADMX.mode==='helper')render()}})}
+async function goActive(){ADMX.mode='active';ADMX.base=null;lockWatch();lvAdminListen();try{LV.root.child('aop').off()}catch(e){}LV.root.child('aop').on('child_added',s=>onAop(s.key,s.val()));LV.pushed={};lvPush();render();liveStatus();
+ if(!admList().length){setTimeout(askAdmSetup,500);return}
+ const ads=await once('adms');let got=false;
+ if(ads)for(const a of admList()){const e=Object.values(ads).find(x=>x&&x.u===norm(a.u)&&x.ph===admHash(a.u,a.pass));if(e){try{await setK(await aesDec(await pwKey(a.pass,e.salt),e));got=true;break}catch(err){}}}
+ if(!got&&!ADMX.K)await setK(crypto.getRandomValues(new Uint8Array(32)));
+ await admsPublish(true);vaultNow()}
+function goHelper(){ADMX.mode='helper';try{LV.root.child('req').off();LV.root.child('aop').off('child_added')}catch(e){}lockWatch();
+ if(!goHelper.on){goHelper.on=true;
+  LV.root.child('vault').on('value',async s=>{const v=s.val();if(!v||!v.ct){ADMX.priv=null;rebuild();return}if(!ADMX.K||v.kid!==ADMX.kid){ADMX.priv=null;rebuild();return}try{ADMX.priv=await decO(v)}catch(e){ADMX.priv=null}rebuild()});
+  ['sales','live','players','teams'].forEach(k=>LV.root.child('state/'+k).on('value',s=>{let v=s.val();if(k==='players'||k==='teams')v=arr(v);if(k==='sales')v=v||{};if(k==='live'&&v)v={...v,bids:arr(v.bids)};ADMX.st[k]=v;rebuild()}));
+  LV.root.child('aop').on('child_removed',s=>{ADMX.pend.delete(s.key)})}
+ rebuild();liveStatus()}
+function rebuild(){if(ADMX.mode!=='helper')return;const p=ADMX.priv;if(!p){ADMX.base=null;render();return}
+ const ph=Object.fromEntries(ADMX.st.players.map(x=>[x.id,x.photo||''])),lg=Object.fromEntries(ADMX.st.teams.map(x=>[x.id,x.logo||'']));
+ const n=JSON.parse(JSON.stringify(p));n.players=(n.players||[]).map(x=>({...x,skills:arr(x.skills),photo:ph[x.id]||''}));n.teams=(n.teams||[]).map(t=>({...t,logo:lg[t.id]||''}));
+ n.sales=ADMX.st.sales||{};n.live=ADMX.st.live||null;n.cfg={...SEED.cfg,...n.cfg};n.liveCfg=S.liveCfg;for(const P of ADMX.pend.values())applyP(n,P);
+ const keepUI=S;S=n;ADMX.base=snapS();render()}
+function helperBox(){const lk=ADMX.lock;return `<div class="panel ctrl"><h3>Helper mode</h3><p>${lk&&lk.dev?`<b>${esc(lk.who||'An organiser')}</b> is running the auction on <b>${esc(lk.nm||'another device')}</b>.`:'No device is running the auction right now.'} You can check lists, fix player details, teams and results — changes go to that device instantly.</p>
+ <div class="row2"><button class="b-sec" data-act="big">Projector view</button><button class="b-main" data-act="takeAsk">Run the auction from this device</button></div></div>`}
+function askAdmSetup(){if(ADMX.mode!=='active'||admList().length||document.getElementById('vpw'))return;const c=admCred()||{};
+ modal(`<h3>One-time step: confirm admin password</h3><p>This turns on separate logins for every organiser. Type the admin password you use on this device (username <b>${esc(c.u||'admin')}</b>).</p><input id="vpw" type="password" autocomplete="current-password" style="width:100%"><div class="row2"><button class="b-sec" data-act="close">Later</button><button class="b-main" data-act="vpwGo">Confirm</button></div>`)}
+async function admSetupGo(pw){pw=String(pw||'').trim();const c=admCred();const old=await once('adm');const okL=c&&admHash(c.u,pw)===c.ph,okR=old&&old.ph===admHash(old.u,pw);if(!okL&&!okR)return false;
+ const u=okL?c.u:old.u;if(!ADMX.K){if(okR&&old.salt){const k=await pwKey(pw,old.salt);await setK(new Uint8Array(await crypto.subtle.exportKey('raw',k)))}else await setK(crypto.getRandomValues(new Uint8Array(32)))}
+ commit(s=>{s.admins=[{id:uid('a'),name:'Organiser 1',u:norm(u),pass:pw}]});try{localStorage.setItem(ADMK+':me',norm(u))}catch(e){}await admsPublish(true);await vaultNow();return true}
+async function takeCtl(){if(ADMX.busy)return;if(ADMX.mode!=='helper'||!ADMX.priv){toast('Wait until the data has loaded');return}ADMX.busy=true;try{
+ await new Promise(r=>setTimeout(r,400));
+ await LV.root.child('lock').set({dev:DEV,nm:devName(),who:meName(),at:LV.fb.database.ServerValue.TIMESTAMP});
+ ADMX.pend.clear();await DB.put(S);closeModal();toast('This device is now running the auction');goActive()}finally{ADMX.busy=false}}
+function vLogins(){return `<section class="sec"><h3>Organisers (admin logins)</h3><p class="m">Every organiser gets their own username and password and can log in on any device. One device runs the auction (bids, SOLD, UNSOLD); the others are helpers who can check lists and fix mistakes, or show the projector view. You are logged in as <b>${esc(meName())}</b>.</p>
+ ${(S.admins||[]).map(a=>`<div class="arow"><label>Name<input data-adm="name" data-i="${esc(a.id)}" value="${esc(a.name||'')}" maxlength="30" placeholder="e.g. Neer"></label><label>Username<input data-adm="u" data-i="${esc(a.id)}" value="${esc(a.u||'')}" maxlength="30" autocapitalize="none" spellcheck="false" placeholder="e.g. neer"></label><label>Password<input data-adm="pass" data-i="${esc(a.id)}" value="${esc(a.pass||'')}" maxlength="30" placeholder="min 4 characters"></label><button class="b-sec" data-act="admDel" data-i="${esc(a.id)}" ${(S.admins||[]).length<2?'disabled':''}>Remove</button></div>`).join('')||'<p class="m">Confirm your password (box on top) to set up organiser logins.</p>'}
+ ${(S.admins||[]).some(a=>String(a.pass||'').trim().length<4||!norm(a.u))?'<p class="low">Logins with an empty username or a password shorter than 4 characters do not work yet.</p>':''}
+ ${(()=>{const d=(S.admins||[]).map(a=>norm(a.u)).filter(Boolean);return d.length!==new Set(d).size?'<p class="low">Two organisers have the same username — give each a different one.</p>':''})()}
+ <div class="row2"><button class="b-main" data-act="admAdd" ${(S.admins||[]).length?'':'disabled'}>+ Add organiser</button><button class="b-uns" data-act="admOut">Log out of this device</button></div></section>`}
+
 /* ---------- viewers (projector / owner phones) ---------- */
 async function lvView(){
  S={cfg:{...SEED.cfg},teams:[],players:[],sales:{},live:null,_got:0};render();
@@ -514,7 +543,7 @@ function team(tid){
  const list=Object.entries(S.sales).filter(([,s])=>isOwned(s)&&s.team===tid).map(([pid,s])=>({pid,...s})).sort((a,b)=>(a.status==='retained'?0:1)-(b.status==='retained'?0:1)||a.at-b.at);
  const spent=r2(list.reduce((a,s)=>a+(+s.price||0),0)),left=r2(S.cfg.purse-spent);
  const need=Math.max(0,S.cfg.minBuy-list.length-1),full=list.length>=maxBuy();
- const old=list.filter(x=>(+pm[x.pid]?.age||0)>=ageMin()).length,needOld=Math.max(0,ageReq()-old),slots=Math.max(0,maxBuy()-list.length);
+ const old=list.filter(x=>(+pm[x.pid]?.age||0)>=ageMin()).length+(ownerSenior(tid)?1:0),needOld=Math.max(0,ageReq()-old),slots=Math.max(0,maxBuy()-list.length);
  return {list,spent,left,max:full?0:r2(left-need*S.cfg.base),full,n:list.length,old,needOld,slots};
 }
 function elig(tid,pid){const s=team(tid),p=PM()[pid];if(s.full)return 'Squad full';
@@ -523,6 +552,8 @@ const maxBuy=()=>Math.max(0,(+S.cfg.squad||8)-(+S.cfg.ownerSlots||0));
 const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 const ownerTeam=pid=>{const p=S.players.find(x=>x.id===pid);if(!p)return null;return S.teams.find(t=>t.owner&&norm(t.owner)===norm(p.name))||null};
 const ownerPlayer=t=>t.owner?S.players.find(p=>norm(p.name)===norm(t.owner)):null;
+const ownerAge=t=>{if(!t)return 0;const op=ownerPlayer(t);return +(op&&op.age)||+t.ownerAge||0};
+function ownerSenior(tid){if(S.cfg.ownerOld===false||!(+S.cfg.ownerSlots))return false;const t=S.teams.find(x=>x.id===tid);return ownerAge(t)>=ageMin()}
 const status=pid=>S.sales[pid]?S.sales[pid].status:ownerTeam(pid)?'owner':'avail';
 const leader=()=>{const b=S.live?.bids||[];return b.length?b[b.length-1]:null};
 const inc=()=>UI.inc??S.cfg.incs[1]??S.cfg.incs[0]??0.5;
@@ -543,7 +574,7 @@ function vAuction(){
   <div class="bid"><div class="lbl">${lab}</div><div class="amt">${cr(amt)}</div><div class="lead">${lead}</div><div class="cd" data-cd></div></div></div>
   <div class="stamp ${st==='unsold'?'unsold':''}">${st==='unsold'?'UNSOLD':st==='retained'?'RETAINED':'SOLD'}</div></div>`}
  const open=p&&L.status==='open',na=nextAmt(),ld=leader();
- const ctrl=SCREEN?'':`<div class="panel ctrl"><h3>Paddles</h3>
+ const ctrl=SCREEN?'':(ROLE==='admin'&&ADMX.mode==='helper')?helperBox():`<div class="panel ctrl"><h3>Paddles</h3>
   <div class="seg">Raise by ${S.cfg.incs.map(v=>`<button class="${inc()===v?'on':''}" data-act="inc" data-v="${v}">${v} Cr</button>`).join('')}</div>
   <div class="paddles">${S.teams.map(t=>{const s=team(t.id);const er=open?elig(t.id,L.pid):'';const ok=open&&!er&&s.max>=na&&!(ld&&ld.team===t.id);
    return `<button class="pad ${ld&&ld.team===t.id&&open?'lead':''}" data-act="bid" data-t="${esc(t.id)}" ${ok?'':'disabled'}>${logo(t)}<span class="t">${esc(t.name)}<small>${er?`<b class="low">${esc(er)}</b> · `:open?'Bid '+cr(na)+' · ':''}max ${cr(s.max)}${LV.on?(onlineCount(t.id)?' · <b class="onl">phone online</b>':' · phone offline'):''}</small></span></button>`}).join('')}</div>
@@ -636,15 +667,32 @@ async function teamsPdf(ids,withPhone){const JS=await pdfLib();const doc=new JS(
  });
  pdfFooter(doc);const one=ids.length===1?TM()[ids[0]]:null;
  await sharePdf(doc,one?`${fname(one.name)}_Squad_${fname(S.cfg.season)}.pdf`:`All_Squads_${fname(S.cfg.season)}.pdf`,one?one.name+' squad':'All squads')}
-async function listPdf(withPhone){const JS=await pdfLib();const doc=new JS({unit:'mm',format:'a4'});const tm=TM(),list=sorted();
+async function cardsPdf(withPhone){const JS=await pdfLib();const doc=new JS({unit:'mm',format:'a4'});const tm=TM(),list=sorted();
+ const W=doc.internal.pageSize.getWidth(),cols=3,gap=4,cw=(W-20-gap*(cols-1))/cols,ch=withPhone?63:60,y0=36,rows=4;
+ const st=p=>{const s=S.sales[p.id],ot=ownerTeam(p.id);if(ot)return ['Owner - '+ot.name,1];if(!s)return ['',0];if(s.status==='unsold')return ['Unsold',2];return [`${s.status==='retained'?'RETAINED':'SOLD'} - ${tm[s.team]?.name||''} - ${cr(s.price)}`,1]};
+ const head=()=>pdfHeader(doc,`${S.cfg.title} ${S.cfg.season}`,`Player pool — ${list.length} players`,STL_LOGO);head();
+ list.forEach((p,i)=>{const k=i%(cols*rows);if(i&&!k){doc.addPage();head()}const x=10+(k%cols)*(cw+gap),y=y0+Math.floor(k/cols)*(ch+3);
+  doc.setDrawColor(210,218,228);doc.setFillColor(246,248,251);doc.roundedRect(x,y,cw,ch,2.5,2.5,'FD');
+  const pw=27,phh=36,px=x+(cw-pw)/2,py=y+3;
+  if(okImg(p.photo)){try{doc.addImage(p.photo,/^data:image\/png/.test(p.photo)?'PNG':'JPEG',px,py,pw,phh)}catch(e){}}else{doc.setFillColor(42,100,171);doc.rect(px,py,pw,phh,'F');doc.setTextColor(255,255,255);doc.setFontSize(16);doc.setFont('helvetica','bold');doc.text(ini(p.name),px+pw/2,py+phh/2+2,{align:'center'});doc.setFontSize(6.5);doc.setFont('helvetica','normal');doc.text('Photo pending',px+pw/2,py+phh-3,{align:'center'})}
+  doc.setFillColor(203,230,42);doc.roundedRect(x+2,y+2,11,6,1.5,1.5,'F');doc.setTextColor(26,36,0);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text('#'+p.no,x+7.5,y+6.3,{align:'center'});
+  doc.setTextColor(20,32,46);doc.setFontSize(10);const nm=doc.splitTextToSize(String(p.name||''),cw-4).slice(0,1);doc.text(nm,x+cw/2,y+44,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(7.6);doc.setTextColor(70,80,95);
+  doc.text([p.age?p.age+' yrs':'',p.gender,p.hand].filter(Boolean).join(' · '),x+cw/2,y+48.5,{align:'center'});
+  doc.text(doc.splitTextToSize([p.game,p.club].filter(Boolean).join(' · ')||' ',cw-4).slice(0,1),x+cw/2,y+52.3,{align:'center'});
+  let yy=56.2;if(withPhone&&p.phone){doc.text(String(p.phone),x+cw/2,y+yy,{align:'center'});yy+=3.8}
+  const [t,c]=st(p);if(t){doc.setFont('helvetica','bold');doc.setTextColor(...(c===2?[198,40,40]:[31,122,58]));doc.text(doc.splitTextToSize(t,cw-4).slice(0,1),x+cw/2,y+yy,{align:'center'})}});
+ pdfFooter(doc);await sharePdf(doc,`${fname(S.cfg.title)}_${fname(S.cfg.season)}_Player_Cards.pdf`,'Player cards')}
+async function listPdf(withPhone,style){if(style==='cards')return cardsPdf(withPhone);const ph=style==='photo';const JS=await pdfLib();const doc=new JS({unit:'mm',format:'a4'});const tm=TM(),list=sorted();
  const c=k=>Object.values(S.sales).filter(s=>s.status===k).length;
  pdfHeader(doc,`${S.cfg.title} ${S.cfg.season}`,`Player list — ${list.length} players`,STL_LOGO);
  doc.setFontSize(10.5);doc.text(`Retained: ${c('retained')}     Sold: ${c('sold')}     Unsold: ${c('unsold')}     Still to come: ${list.filter(p=>status(p.id)==='avail').length}`,12,38);
  const st=p=>{const s=S.sales[p.id],ot=ownerTeam(p.id);if(ot)return 'Owner - '+ot.name;if(!s)return 'Available';if(s.status==='retained')return `RETAINED - ${tm[s.team]?.name||''} - ${cr(s.price)}`;if(s.status==='sold')return `SOLD - ${tm[s.team]?.name||''} - ${cr(s.price)}`;return 'Unsold'};
- const head=['No','Player','Age','Gender','Game','Hand','Club'].concat(withPhone?['Phone']:[]).concat(['Status']);
- const body=list.map(p=>[String(p.no),p.name||'',p.age?String(p.age):'',p.gender||'',p.game||'',p.hand||'',p.club||''].concat(withPhone?[p.phone||'']:[]).concat([st(p)]));
- doc.autoTable({startY:43,head:[head],body,theme:'striped',margin:{left:10,right:10,bottom:14},headStyles:{fillColor:[28,79,143],textColor:255},styles:{fontSize:8.6,cellPadding:1.6,valign:'middle'},
-  columnStyles:{0:{cellWidth:9,halign:'center',fontStyle:'bold'},1:{fontStyle:'bold'},2:{cellWidth:9,halign:'center'}},
+ const head=['No'].concat(ph?['Photo']:[]).concat(['Player','Age','Gender','Game','Hand','Club']).concat(withPhone?['Phone']:[]).concat(['Status']);
+ const body=list.map(p=>[String(p.no)].concat(ph?['']:[]).concat([p.name||'',p.age?String(p.age):'',p.gender||'',p.game||'',p.hand||'',p.club||'']).concat(withPhone?[p.phone||'']:[]).concat([st(p)]));
+ const o=ph?1:0,cs={0:{cellWidth:9,halign:'center',fontStyle:'bold'}};if(ph)cs[1]={cellWidth:14};cs[1+o]={fontStyle:'bold'};cs[2+o]={cellWidth:9,halign:'center'};
+ doc.autoTable({startY:43,head:[head],body,theme:'striped',margin:{left:10,right:10,bottom:14},headStyles:{fillColor:[28,79,143],textColor:255},styles:{fontSize:8.6,cellPadding:1.6,valign:'middle'},bodyStyles:ph?{minCellHeight:17}:{},
+  columnStyles:cs,didDrawCell:d=>{if(ph&&d.section==='body'&&d.column.index===1){const p=list[d.row.index];if(p&&okImg(p.photo)){try{doc.addImage(p.photo,/^data:image\/png/.test(p.photo)?'PNG':'JPEG',d.cell.x+1.2,d.cell.y+1,11.5,15.3)}catch(e){}}}},
   didParseCell:d=>{if(d.section==='body'&&d.column.index===head.length-1){const v=String(d.cell.raw);if(/^(SOLD|RETAINED)/.test(v)){d.cell.styles.fillColor=[226,244,200];d.cell.styles.fontStyle='bold'}else if(v==='Unsold')d.cell.styles.textColor=[198,40,40]}}});
  pdfFooter(doc);await sharePdf(doc,`Player_List_${fname(S.cfg.season)}.pdf`,'Player list')}
 function doRetain(tid,pid){if(!tid){toast('Choose a team');return false}if(!pid){toast('Choose a player to retain');return false}
@@ -693,6 +741,7 @@ function vSetup(){const c=S.cfg;
  <label>Retentions per team<input id="c-retMax" type="number" min="0" max="5" value="${+c.retMax||0}"></label>
  <label class="ckrow"><span><input type="checkbox" id="c-ageOn" ${c.ageOn===false?'':'checked'}> Senior player rule ON</span><small>Untick to let teams buy anyone</small></label>
  <label>Compulsory senior players per team<input id="c-ageReq" type="number" min="0" max="8" value="${+c.ageReq||0}"></label>
+ <label class="ckrow"><span><input type="checkbox" id="c-ownerOld" ${c.ownerOld===false?'':'checked'}> Owner aged ${+c.ageMin||50}+ counts as a senior</span><small>Then that team needs one senior less (set owner age in Teams below)</small></label>
  <label>Senior age (years and above)<input id="c-ageMin" type="number" min="1" max="99" value="${+c.ageMin||50}"></label>
  <label>Auto-SOLD after no new bid (seconds, 0 = off)<input id="c-timer" type="number" min="0" max="120" value="${+c.timer||0}"></label></div>
  <button class="b-main" data-act="saveCfg">Save rules</button></section>
@@ -704,13 +753,12 @@ function vSetup(){const c=S.cfg;
   <input class="own" data-team="owner" data-t="${esc(t.id)}" value="${esc(t.owner)}" placeholder="Owner (pick from players or type)" maxlength="40" aria-label="Owner" list="plist">
   <input type="color" data-team="color" data-t="${esc(t.id)}" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#333333'}" aria-label="Colour">
   <span class="tact"><label class="filebtn">Logo<input type="file" accept="image/*" data-logo="${esc(t.id)}"></label>${okImg(t.logo)?`<button class="b-sec" data-act="logoAsk" data-t="${esc(t.id)}">Clear logo</button>`:''}<button class="b-sec" data-act="tUp" data-t="${esc(t.id)}" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="b-uns" data-act="tDel" data-t="${esc(t.id)}" ${s.n?'disabled title="Team has players"':''}>Remove</button></span>
-  <span class="creds"><label>Owner username<input data-team="user" data-t="${esc(t.id)}" value="${esc(t.user||'')}" maxlength="40" autocapitalize="none" spellcheck="false" placeholder="e.g. zipline"></label><label>Owner password<input data-team="pass" data-t="${esc(t.id)}" value="${esc(t.pass||'')}" maxlength="40" placeholder="e.g. 4821"></label></span></div>`}).join('')}
+  <span class="creds"><label>Owner username<input data-team="user" data-t="${esc(t.id)}" value="${esc(t.user||'')}" maxlength="40" autocapitalize="none" spellcheck="false" placeholder="e.g. zipline"></label><label>Owner password<input data-team="pass" data-t="${esc(t.id)}" value="${esc(t.pass||'')}" maxlength="40" placeholder="e.g. 4821"></label><label>Owner age${ownerPlayer(t)&&+ownerPlayer(t).age?` <small>(from player list: ${+ownerPlayer(t).age})</small>`:''}<input data-team="ownerAge" data-t="${esc(t.id)}" type="number" min="0" max="99" value="${esc(ownerPlayer(t)&&+ownerPlayer(t).age?ownerPlayer(t).age:(t.ownerAge||''))}" ${ownerPlayer(t)&&+ownerPlayer(t).age?'disabled':''} placeholder="e.g. 52"></label></span></div>`}).join('')}
  <datalist id="plist">${sorted().map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
  <p class="m">If the owner is also a registered player, pick their name — they join that team as owner and are skipped in the auction.</p>
  <div class="row2"><button class="b-main" data-act="tAdd">+ Add team</button></div></section>
 ${vLiveSetup()}
- ${BAKED?`<section class="sec"><h3>Organiser (admin) login</h3><p class="m">Only this login opens the auctioneer screen. It works on any device. Only one device controls the auction at a time — another device that logs in waits on standby until you tap “Take control” there.</p><div class="form"><label>Admin username<input id="adm-u" value="${esc((admCred()||{}).u||'')}" autocapitalize="none" spellcheck="false" maxlength="40"></label><label>New password<input id="adm-p" type="password" maxlength="40" placeholder="leave empty to keep"></label></div>
- <div class="row2"><button class="b-sec" data-act="admSave">Save admin login</button><button class="b-uns" data-act="admOut">Log out</button></div></section>`:''}
+ ${BAKED?vLogins():''}
  <section class="sec"><h3>Data & sharing</h3><p class="m">Everything is saved inside this browser on this device only. To move data to another device, use a backup or download a copy of the app with your data inside.</p>
  <div class="row2"><button class="b-main" data-act="saveApp">Download app copy with current data</button><button class="b-sec" data-act="backup">Export backup (.json)</button><label class="filebtn">Import backup<input type="file" id="restore"></label><label class="filebtn">Add / update players from file<input type="file" id="addplayers"></label></div>
  <p class="m">“Add new players from file” only adds players who are not in the app yet (matched by phone or name). Everything else — teams, owners, logins, retentions, results, photos — stays as it is.</p>
@@ -787,14 +835,14 @@ function render(){
  $('#title').innerHTML=`${esc(S.cfg.title)} <span class="s5">${esc(S.cfg.season)}</span> Auction`;
  if(ROLE==='owner'){const fa=document.activeElement,fid=fa&&fa.id,fp=fa&&fa.selectionStart;$('#nav').innerHTML='';$('#view').innerHTML=vOwner();if(fid==='oq'||fid==='ownuser'||fid==='ownpin'){const el=document.getElementById(fid);if(el){el.focus();try{el.setSelectionRange(fp,fp)}catch(e){}}}tick();return}
  if(ROLE==='screen'&&JOIN){$('#nav').innerHTML='';$('#view').innerHTML=((S._got&6)===6)?vAuction():'<p class="note">Connecting to the live auction…</p>';tick();return}
- if(ROLE==='admin'&&ADMX.mode==='standby'){document.body.classList.remove('tvon','big');$('#nav').innerHTML='';$('#view').innerHTML=vStandby();return}
+ if(ROLE==='admin'&&ADMX.mode==='helper'&&!ADMX.base){document.body.classList.remove('tvon');$('#nav').innerHTML='';$('#view').innerHTML=`<div class="own-wrap" style="max-width:560px"><img class="biglogo" src="${STL_LOGO}" alt=""><h2 class="oh" style="text-align:center">Helper mode</h2><p>${ADMX.K?'Loading the auction data from the device that runs the auction…':'This login needs to be refreshed.'}</p><p class="m">If this stays for long: the device running the auction must be open with internet. If organiser passwords were changed, log out and log in again.</p><div class="row2"><button class="b-sec" data-act="admOut">Log out</button></div></div>`;return}
  let v=(location.hash||'#auction').slice(1);if(SCREEN)v='auction';if(!VIEWS.some(x=>x[0]===v))v='auction';
  $('#nav').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
  const a=document.activeElement;
  if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.type!=='search'&&render.last===v&&v==='setup')return;
  const sel=a&&a.id,pos=a&&a.selectionStart;
  $('#view').innerHTML=({auction:vAuction,teams:vTeams,players:vPlayers,setup:vSetup})[v]();
- render.last=v;tick();
+ render.last=v;tick();if(ROLE==='admin')liveStatus();
  if(sel==='q'||sel==='pickq'){const el=document.getElementById(sel);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
 }
 
@@ -876,12 +924,12 @@ const act={
  retain:b=>{try{document.activeElement&&document.activeElement.blur()}catch(e){}const tid=b.dataset.t,sel=document.getElementById('ret-'+tid);doRetain(tid,sel&&sel.value)},
  retainP:b=>{const sel=document.getElementById('pf-ret-team');if(doRetain(sel&&sel.value,b.dataset.p))closeModal()},
  retDel:b=>{closeModal();commit(x=>{const id=b.dataset.p;if(x.sales[id]&&x.sales[id].status==='retained'){delete x.sales[id];if(x.live&&x.live.pid===id&&x.live.status==='retained')x.live=null}})},
- pdfAsk:b=>modal(`<h3>${b.dataset.k==='list'?'Player list PDF':b.dataset.t?'Squad PDF — '+esc(TM()[b.dataset.t]?.name||''):'All squads PDF'}</h3><p>Include players' phone numbers?</p><div class="row2"><button class="b-sec" data-act="pdfGo" data-k="${esc(b.dataset.k)}" data-t="${esc(b.dataset.t||'')}" data-ph="0">Without numbers</button><button class="b-main" data-act="pdfGo" data-k="${esc(b.dataset.k)}" data-t="${esc(b.dataset.t||'')}" data-ph="1">With phone numbers</button></div>`),
- pdfGo:async b=>{const k=b.dataset.k,tid=b.dataset.t,ph=b.dataset.ph==='1';closeModal();toast('Making PDF…');
-  try{if(k==='list')await listPdf(ph);else await teamsPdf(tid?[tid]:S.teams.map(x=>x.id),ph)}catch(e){toast(String(e&&e.message||e).includes('load')?'PDF needs internet — connect and try again':'Could not make the PDF')}},
- admSave:()=>{const u=$('#adm-u').value.trim(),pw=$('#adm-p').value.trim(),c=admCred()||{};if(!u){toast('Username needed');return}
-  const v={u,ph:pw?admHash(u,pw):(norm(u)===norm(c.u)?c.ph:'')};if(!v.ph){toast('Enter a password for the new username');return}try{localStorage.setItem(ADMK+':cred',JSON.stringify(v))}catch(e){toast('Could not save');return}
-  if(BAKED&&LV.root&&ADMX.mode==='active'){(async()=>{try{if(pw){const salt=newSalt();await vkKeep(await vkDerive(pw,salt),salt)}if(ADMX.vk){await admPublish();await vaultNow();toast('Admin login saved — works on every device now')}else{toast('Admin login saved');askVaultPw()}}catch(e){toast('Saved on this device, but could not update online')}})()}else toast(ADMX.mode==='standby'?'Saved on this device only (standby)':'Admin login saved')},
+ pdfAsk:b=>b.dataset.k==='list'?modal(`<h3>Player list PDF</h3><label class="ckrow" style="margin:6px 0 12px"><span><input type="checkbox" id="pdfnum"> Include phone numbers</span><small>Leave unticked for the owners group</small></label><div class="pdfopts"><button class="b-main" data-act="pdfGo" data-k="list" data-s="cards">Photo cards<small>Big photo of every player, 12 per page</small></button><button class="b-sec" data-act="pdfGo" data-k="list" data-s="photo">Table with photos<small>One row per player, small photo</small></button><button class="b-sec" data-act="pdfGo" data-k="list" data-s="plain">Table without photos<small>Smallest file</small></button></div>`):modal(`<h3>${b.dataset.k==='list'?'Player list PDF':b.dataset.t?'Squad PDF — '+esc(TM()[b.dataset.t]?.name||''):'All squads PDF'}</h3><p>Include players' phone numbers?</p><div class="row2"><button class="b-sec" data-act="pdfGo" data-k="${esc(b.dataset.k)}" data-t="${esc(b.dataset.t||'')}" data-ph="0">Without numbers</button><button class="b-main" data-act="pdfGo" data-k="${esc(b.dataset.k)}" data-t="${esc(b.dataset.t||'')}" data-ph="1">With phone numbers</button></div>`),
+ pdfGo:async b=>{const k=b.dataset.k,tid=b.dataset.t,ph=k==='list'?!!($('#pdfnum')&&$('#pdfnum').checked):b.dataset.ph==='1',sty=b.dataset.s||'plain';closeModal();toast('Making PDF…');
+  try{if(k==='list')await listPdf(ph,sty);else await teamsPdf(tid?[tid]:S.teams.map(x=>x.id),ph)}catch(e){toast(String(e&&e.message||e).includes('load')?'PDF needs internet — connect and try again':'Could not make the PDF')}},
+ admAdd:()=>commit(s=>{s.admins=s.admins||[];s.admins.push({id:uid('a'),name:'',u:'',pass:''})}),
+ admDel:b=>{const a=(S.admins||[]).find(x=>x.id===b.dataset.i);modal(`<h3>Remove ${esc(a&&(a.name||a.u)||'this organiser')}?</h3><p>Their login stops working on every device.</p><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-uns" data-act="admDelGo" data-i="${esc(b.dataset.i)}">Remove</button></div>`)},
+ admDelGo:b=>{closeModal();commit(s=>{if((s.admins||[]).length>1)s.admins=s.admins.filter(x=>x.id!==b.dataset.i)})},
  admOut:()=>{try{localStorage.removeItem(ADMK+':in')}catch(e){}location.hash='';location.reload()},
  liveSave:()=>{readLiveForm();toast('Saved');render()},
  liveGo:()=>{readLiveForm();goLive()},
@@ -910,7 +958,7 @@ const act={
  azAsk:()=>modal(`<h3>Renumber players A–Z?</h3><p>Every player gets a new number by name (1 = first alphabetically). Do this before you share the player list PDF. The hidden auction order does not change.</p><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-main" data-act="azGo">Renumber</button></div>`),
  azGo:()=>{closeModal();commit(s=>renumberAZ(s));toast('Players renumbered A–Z')},
  saveCfg:()=>{const n=id=>+document.getElementById(id).value;const incs=document.getElementById('c-incs').value.split(/[,\s]+/).map(Number).filter(x=>x>0).slice(0,6);
-  const c={title:document.getElementById('c-title').value.trim()||'League',season:document.getElementById('c-season').value.trim(),purse:n('c-purse'),base:n('c-base'),squad:n('c-squad'),ownerSlots:+document.getElementById('c-own').value,minBuy:n('c-minBuy'),incs:incs.length?incs:[0.5],timer:Math.max(0,Math.min(120,n('c-timer')||0)),retCost:Math.max(0,n('c-retCost')||0),retMax:Math.max(0,n('c-retMax')||0),ageReq:Math.max(0,n('c-ageReq')||0),ageMin:Math.max(1,n('c-ageMin')||50),ageOn:!!document.getElementById('c-ageOn').checked};
+  const c={title:document.getElementById('c-title').value.trim()||'League',season:document.getElementById('c-season').value.trim(),purse:n('c-purse'),base:n('c-base'),squad:n('c-squad'),ownerSlots:+document.getElementById('c-own').value,minBuy:n('c-minBuy'),incs:incs.length?incs:[0.5],timer:Math.max(0,Math.min(120,n('c-timer')||0)),retCost:Math.max(0,n('c-retCost')||0),retMax:Math.max(0,n('c-retMax')||0),ageReq:Math.max(0,n('c-ageReq')||0),ageMin:Math.max(1,n('c-ageMin')||50),ageOn:!!document.getElementById('c-ageOn').checked,ownerOld:!!document.getElementById('c-ownerOld').checked};
   if(!(c.purse>0&&c.base>0&&c.squad>0&&c.minBuy>=0&&c.minBuy<=c.squad-c.ownerSlots)){toast('Check the numbers — minimum to buy cannot be more than squad minus owner');return}document.activeElement?.blur?.();UI.inc=null;commit(s=>{s.cfg=c});toast('Rules saved')},
  tAdd:()=>commit(s=>{s.teams.push({id:uid('t'),name:'New Team '+(s.teams.length+1),owner:'',color:'#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0'),logo:''})}),
  tDel:b=>{const t=TM()[b.dataset.t];modal(`<h3>Remove ${esc(t?.name)}?</h3><p>The team and its logo are removed. This cannot be undone.</p><div class="row2"><button class="b-sec" data-act="close">Keep</button><button class="b-uns" data-act="tDelGo" data-t="${esc(t?.id)}">Remove</button></div>`)},
@@ -924,12 +972,12 @@ const act={
  resetAsk:()=>modal(`<h3>Start the auction fresh?</h3><p>All sold / unsold results and the player on the block are cleared. Players, teams, photos and the auction order stay. Type RESET to confirm.</p><label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="rsret" style="width:auto"> Also clear retentions (${Object.values(S.sales).filter(v=>v.status==='retained').length})</label><input id="rs" autocomplete="off" autocapitalize="characters" placeholder="RESET" style="width:100%"><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-uns" data-act="resetGo">Reset</button></div>`),
  resetGo:()=>{if($('#rs').value.trim().toUpperCase()!=='RESET'){toast('Type the word RESET in the box');return}const all=$('#rsret').checked;closeModal();commit(s=>{s.sales=all?{}:Object.fromEntries(Object.entries(s.sales).filter(([,v])=>v.status==='retained'));s.live=null});toast(all?'Auction reset — everything cleared':'Auction reset (retentions kept)')},
  putBack:()=>{const L=S.live;if(!L||L.status!=='open')return;const p=PM()[L.pid];if((L.bids||[]).length){modal(`<h3>Put back ${esc(p?p.name:'player')}?</h3><p>${L.bids.length} bid(s) will be cancelled. The player goes back to the pool with no result and can be brought again later.</p><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-uns" data-act="putBackGo">Put back</button></div>`);return}act.putBackGo()},
- vpwGo:async()=>{const pw=$('#vpw').value;if(await adoptKey(pw)){closeModal();toast('Done — admin login now works on other devices')}else toast('Wrong password')},
- takeAsk:()=>{if(ADMX.vk)takeCtl();else askTakePw()},
- takeGo:()=>takeCtl($('#tpw').value),
+ vpwGo:async()=>{const pw=$('#vpw').value;if(await admSetupGo(pw)){closeModal();toast('Done — add the other organisers in Settings');render()}else toast('Wrong password')},
+ takeAsk:()=>modal(`<h3>Run the auction from this device?</h3><p>${ADMX.lock&&ADMX.lock.who?esc(ADMX.lock.who)+'’s device':'The other device'} becomes a helper. Bids, SOLD and UNSOLD will work only here.</p><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-main" data-act="takeGo">Yes, run it here</button></div>`),
+ takeGo:()=>takeCtl(),
  putBackGo:()=>{closeModal();commit(s=>{s.live=null});toast('Player put back in the pool')},
  factoryAsk:()=>modal(`<h3>Restore original file data?</h3><p>Every change made on this device — players, photos, teams and results — is replaced with the data this file came with. Export a backup first if unsure. Type RESTORE to confirm.</p><input id="rs" autocomplete="off" style="width:100%"><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-uns" data-act="factoryGo">Restore</button></div>`),
- factoryGo:()=>{if($('#rs').value.trim()!=='RESTORE'){toast('Type RESTORE');return}closeModal();S=JSON.parse(JSON.stringify(SEED));save();render();toast('Original data restored')}
+ factoryGo:()=>{if($('#rs').value.trim()!=='RESTORE'){toast('Type RESTORE');return}closeModal();{const ad=S.admins,lc=S.liveCfg;S=JSON.parse(JSON.stringify(SEED));if(ad)S.admins=ad;if(lc)S.liveCfg=lc}save();if(LV.on){LV.pushed={};lvPush()}render();toast('Original data restored')}
 };
 function openLot(pid){commit(s=>{if(s.sales[pid])delete s.sales[pid];s.live={pid,bids:[],status:'open',at:now(),last:now(),inc:inc()}},true)}
 
@@ -937,24 +985,25 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('submit',e=>{if(e.target.id==='pf'){e.preventDefault();savePlayer(e.target)}
  if(e.target.id==='ownf'){e.preventDefault();ownLogin();}});
 async function ownLogin(){const u=norm($('#ownuser').value),pw=($('#ownpin').value||'').trim();
-  const ra=await admRemote();const ac=ra||admCred();if(ac&&u===norm(ac.u)&&admHash(u,pw)===ac.ph){try{localStorage.setItem(ADMK+':in','1');if(ra){localStorage.setItem(ADMK+':cred',JSON.stringify({u:ra.u,ph:ra.ph}));if(ra.salt&&window.crypto&&crypto.subtle){await vkKeep(await vkDerive(pw,ra.salt),ra.salt)}}}catch(err){}location.hash='#auction';location.reload();return}const tm=S.teams.find(x=>x.uh&&x.uh===hash(JOIN.l+'|u|'+u));
+  if(await admTry(u,pw)){try{localStorage.setItem(ADMK+':in','1');localStorage.setItem(ADMK+':me',u)}catch(err){}location.hash='#auction';location.reload();return}const tm=S.teams.find(x=>x.uh&&x.uh===hash(JOIN.l+'|u|'+u));
   if(tm){OWN.team=tm.id;OWN.pin=pw}if(tm&&ownOk()){ownSave();presence();toast('Welcome, '+tm.name+'!');render()}else{OWN.team=null;OWN.pin=null;toast('Wrong username or password')}}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='pickq'){UI.pq=t.value;const r=$('#pickres');if(r)r.innerHTML=pickRes();return}
  if(t.id==='oq'){OWN.q=t.value;const r=$('#orows'),me=S.teams.find(x=>x.id===OWN.team);if(r&&me)r.innerHTML=ownRows(me);return}
  if(t.id==='q'){UI.q=t.value;render()}
+ if(t.dataset.adm){const a=(S.admins||[]).find(x=>x.id===t.dataset.i);if(a){a[t.dataset.adm]=t.dataset.adm==='u'?t.value.trim().toLowerCase().slice(0,30):t.value.slice(0,30);save()}}
  if(t.dataset.team){const tm=S.teams.find(x=>x.id===t.dataset.t);if(tm){tm[t.dataset.team]=t.value.slice(0,40);save();clearTimeout(lvT);lvT=setTimeout(()=>lvPush(),600)}}});
 let lvT=null;
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='addplayers'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());const list=Array.isArray(v.players)?v.players:Array.isArray(v)?v:null;if(!list)throw 0;if(v.kind==='stl-final-list')syncFinal(list);else mergePlayers(list)}catch(err){toast('That file could not be read')}t.value='';return}
  if(t.dataset.seqto){const id=t.dataset.seqto,to=Math.max(1,Math.min(S.players.length,parseInt(t.value)||0));if(!to)return;t.blur();commit(s=>{normSeq(s);const l=[...s.players].sort((a,c)=>a.seq-c.seq),i=l.findIndex(p=>p.id===id);const [m]=l.splice(i,1);l.splice(to-1,0,m);l.forEach((p,k)=>p.seq=k+1)});return}
  if(t.id==='f'){UI.f=t.value;render()}
- if(t.dataset.team){setTimeout(()=>{const a=document.activeElement;if(!(a&&a.dataset&&a.dataset.team))render()},250)}
+ if(t.dataset.team||t.dataset.adm){setTimeout(()=>{const a=document.activeElement;if(!(a&&a.dataset&&(a.dataset.team||a.dataset.adm)))render()},250)}
  if(t.id==='pick'&&t.value){if(S.live&&S.live.status==='open'){toast('Finish the current player first');t.value='';return}openLot(t.value)}
  if(t.id==='pfphoto'&&t.files[0]){try{modal.photo=await shrink(t.files[0],480,640,'image/jpeg');$('#pfpic').innerHTML=`<img src="${modal.photo}" alt="">`}catch(err){toast('Could not read that photo')}}
  if(t.dataset.logo&&t.files[0]){try{const d=await shrink(t.files[0],256,256,'image/png');commit(s=>{s.teams.find(x=>x.id===t.dataset.logo).logo=d});toast('Logo updated')}catch(err){toast('Could not read that image')}}
- if(t.id==='restore'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());if(v.kind==='stl-final-list'&&Array.isArray(v.players)){syncFinal(v.players);t.value='';return}if(Array.isArray(v.players)&&(!Array.isArray(v.teams)||!v.cfg||v.kind==='stl-new-players')){mergePlayers(v.players);t.value='';return}if(!Array.isArray(v.players)||!Array.isArray(v.teams)||!v.cfg)throw 0;v.sales=v.sales||{};const prev=S;v.teams.forEach(t=>{const o=prev.teams.find(x=>x.id===t.id);if(o){t.user=t.user||o.user;t.pass=t.pass||o.pass;t.owner=t.owner||o.owner}});v.liveCfg=v.liveCfg||prev.liveCfg;v.cfg={retCost:30,retMax:1,ageReq:2,ageMin:50,ageOn:true,timer:0,...v.cfg};migrateSeq(v);S=v;bakeLive();save();if(LV.on){LV.pushed={};lvPush()}render();toast('Backup restored — '+S.players.length+' players')}catch(err){toast('That file is not a valid backup')}}
+ if(t.id==='restore'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());if(v.kind==='stl-final-list'&&Array.isArray(v.players)){syncFinal(v.players);t.value='';return}if(Array.isArray(v.players)&&(!Array.isArray(v.teams)||!v.cfg||v.kind==='stl-new-players')){mergePlayers(v.players);t.value='';return}if(!Array.isArray(v.players)||!Array.isArray(v.teams)||!v.cfg)throw 0;v.sales=v.sales||{};const prev=S;v.teams.forEach(t=>{const o=prev.teams.find(x=>x.id===t.id);if(o){t.user=t.user||o.user;t.pass=t.pass||o.pass;t.owner=t.owner||o.owner}});v.liveCfg=v.liveCfg||prev.liveCfg;if(!(v.admins||[]).length&&prev.admins)v.admins=prev.admins;v.cfg={retCost:30,retMax:1,ageReq:2,ageMin:50,ageOn:true,timer:0,...v.cfg};migrateSeq(v);S=v;bakeLive();save();if(LV.on){LV.pushed={};lvPush()}render();toast('Backup restored — '+S.players.length+' players')}catch(err){toast('That file is not a valid backup')}}
 });
 addEventListener('hashchange',render);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pickq'){e.preventDefault();const f=document.querySelector('#pickres [data-act=pickGo]');if(f)f.click()}});
@@ -963,7 +1012,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();if(!SCREEN&&doc
 function tick(){const tm=+S?.cfg?.timer||0,L=S?.live,ld=L&&leader();
  const left=(tm&&L&&L.status==='open'&&ld)?Math.max(0,Math.ceil(((+L.last||0)+tm*1000-now())/1000)):null;
  document.querySelectorAll('[data-cd]').forEach(e=>{e.textContent=left===null?'':left>0?`Going in ${left}s…`:'Going… gone!';e.classList.toggle('hot',left!==null&&left<=3)});
- if(ROLE==='admin'&&left===0&&L.status==='open'&&!tick.lock){tick.lock=true;setTimeout(()=>{tick.lock=false;if(S.live&&S.live.status==='open'&&leader()&&(+S.cfg.timer)&&now()-(+S.live.last||0)>=S.cfg.timer*1000)act.sold()},200)}}
+ if(ROLE==='admin'&&(ADMX.mode==='active'||ADMX.mode==='solo')&&left===0&&L.status==='open'&&!tick.lock){tick.lock=true;setTimeout(()=>{tick.lock=false;if(S.live&&S.live.status==='open'&&leader()&&(+S.cfg.timer)&&now()-(+S.live.last||0)>=S.cfg.timer*1000)act.sold()},200)}}
 setInterval(()=>{if(S)tick()},250);
 (async()=>{
  if(ROLE==='owner'){document.body.classList.add('owner');ownLoad();await lvView();liveStatus();return}
