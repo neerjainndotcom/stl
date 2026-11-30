@@ -140,9 +140,9 @@ body.owner .top{padding-bottom:12px}body.owner .brand h1{font-size:20px}
 .tlogos{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0}.tlogos .logo,.tlogos .la{width:44px;height:44px}
 .lform{display:grid;gap:10px}.lform label{display:grid;gap:4px;font-size:14px;color:var(--mute)}.lform input{width:100%}.lform button{min-height:52px;font-size:18px}
 @media(max-width:600px){.creds{grid-column:1/-1}}
-.pick{position:relative;flex:1 1 220px}.pick input{width:100%}
+.pick{position:relative;flex:1 1 100%;order:-1}.pick input{width:100%}
 .pickres{position:absolute;left:0;right:0;top:100%;z-index:4;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:340px;overflow:auto}.pickres:empty{display:none}
-.pr{display:flex;width:100%;gap:8px;align-items:baseline;background:none;text-align:left;border-radius:0;border-bottom:1px solid var(--line);font-weight:500}.pr .m{margin-left:auto;white-space:nowrap}.pr:hover,.pr:focus-visible{background:var(--card)}
+
 .rrow{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) minmax(0,auto);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .rchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:2px 4px 2px 12px;font-weight:600}.rchip button{min-height:30px;padding:0 8px;border-radius:999px}
 .rpick{display:flex;gap:6px}.rpick select{min-width:0;flex:1}
@@ -160,6 +160,13 @@ body.owner .top{padding-bottom:12px}body.owner .brand h1{font-size:20px}
 .biglogo{display:block;width:150px;height:150px;object-fit:contain;margin:0 auto 10px}
 body.big .biglogo{width:240px;height:240px}
 @media(max-width:600px){.brandlogo{width:44px;height:44px}}
+.upnext{margin-top:12px;background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:10px 12px}
+.unh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}.unh b{font:800 20px var(--num)}.unh a{margin-left:auto}
+.unr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.unr.first{border-top:0}.unr.first .unpic{width:56px;height:72px}.unr.first{grid-template-columns:56px minmax(0,1fr) auto}
+.unpic{width:44px;height:56px;border-radius:8px;overflow:hidden;display:block;background:var(--court2)}.unpic img{width:100%;height:100%;object-fit:cover}.unpic .ini{font-size:16px}.unpic .ini small{display:none}
+.unt b{display:block}.unt .m{display:block}.unr button{min-height:36px;padding:0 10px;font-size:13px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}.prn .m{display:block;margin:0}.pr button{min-height:36px;padding:0 10px;font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--card);border-radius:14px;padding:12px}
 .kpi .num{font-size:36px}
@@ -416,10 +423,10 @@ function vAuction(){
    return `<button class="pad ${ld&&ld.team===t.id&&open?'lead':''}" data-act="bid" data-t="${esc(t.id)}" ${ok?'':'disabled'}>${logo(t)}<span class="t">${esc(t.name)}<small>${er?`<b class="low">${esc(er)}</b> · `:open?'Bid '+cr(na)+' · ':''}max ${cr(s.max)}${LV.on?(onlineCount(t.id)?' · <b class="onl">phone online</b>':' · phone offline'):''}</small></span></button>`}).join('')}</div>
   <div class="acts"><button class="b-sec" data-act="undoBid" ${open&&ld?'':'disabled'}>Undo bid</button><button class="b-sold" data-act="sold" ${open&&ld?'':'disabled'}>SOLD</button><button class="b-uns" data-act="unsold" ${open&&!ld?'':'disabled'}>Unsold</button></div>
   <div class="row2"><button class="b-main" data-act="next" ${open?'disabled':''}>Next player →</button>
-  <div class="pick"><input id="pickq" type="search" placeholder="Bring a player — type name or number" value="${esc(UI.pq)}" autocomplete="off" autocapitalize="none" spellcheck="false" ${open?'disabled':''}><div id="pickres" class="pickres">${pickRes()}</div></div></div>
+  <div class="pick"><input id="pickq" type="search" placeholder="Find a player — bring now or queue next" value="${esc(UI.pq)}" autocomplete="off" autocapitalize="none" spellcheck="false"><div id="pickres" class="pickres">${pickRes()}</div></div></div>
   <div class="row2"><button class="b-sec" data-act="undoSale">Undo last sale</button><button class="b-sec" data-act="big">Projector view</button><button class="b-sec" data-act="screen">Open 2nd screen window</button></div></div>`;
  const uns=sorted().filter(x=>status(x.id)==='unsold');
- return `<div class="stage">${lot}${ctrl}</div>
+ return `<div class="stage"><div>${lot}${SCREEN?'':upNextBox()}</div>${ctrl}</div>
  <section class="board"><h3>Wallet board</h3><div class="scroll"><table class="stack"><thead><tr><th>Team</th><th class="r">Squad</th><th class="r">Spent</th><th class="r">Left</th>${ageReq()?`<th class="r">${ageMin()}+</th>`:''}<th class="r">Max bid</th></tr></thead><tbody>
  ${S.teams.map(t=>{const s=team(t.id);return `<tr><td><span class="tn">${logo(t)}${esc(t.name)}</span></td><td class="r">${s.n+(+S.cfg.ownerSlots||0)} / ${S.cfg.squad}</td><td class="r">${cr(s.spent)}</td><td class="r">${cr(s.left)}</td>${ageReq()?`<td class="r ${s.needOld&&s.needOld>=s.slots-1?'low':''}">${s.old} / ${ageReq()}</td>`:''}<td class="r ${s.max<S.cfg.base?'low':''}">${s.full?'Squad full':cr(s.max)}</td></tr>`}).join('')}
  </tbody></table></div>
@@ -490,9 +497,15 @@ function doRetain(tid,pid){if(!tid){toast('Choose a team');return false}if(!pid)
  if(have>=max){toast('This team already used its retention');return false}if(s.left<cost){toast('Not enough wallet for retention');return false}if(s.full){toast('Squad full');return false}
  if(status(pid)!=='avail'){toast('Player is not available');return false}
  commit(x=>{const at=now();x.sales[pid]={team:tid,price:cost,status:'retained',at};x.live={pid,bids:[],status:'retained',team:tid,price:cost,at,last:at}});toast('Retained '+(PM()[pid]?.name||'')+' — shown on projector');return true}
+function upNext(n){const L=S.live,cur=L&&L.status==='open'?L.pid:null;return bySeq().filter(p=>status(p.id)==='avail'&&p.id!==cur).slice(0,n)}
+function upNextBox(){const l=upNext(3);if(!S.players.length)return '';
+ return `<div class="upnext ctrl"><div class="unh"><b>Up next</b><span class="m">only you can see this</span><a class="m" href="#setup" onclick="setTimeout(()=>{const e=document.getElementById('order');e&&e.scrollIntoView()},120)">Edit order</a></div>
+ ${l.length?l.map((p,i)=>`<div class="unr ${i?'':'first'}"><span class="unpic">${photo(p)}</span><span class="unt"><b>#${esc(p.no)} ${esc(p.name)}</b><span class="m">${[p.age?p.age+' yrs':'',p.gender,p.game,p.hand,p.club].filter(Boolean).map(esc).join(' · ')||'Details pending'}</span>${i===0&&(p.skills||[]).length?`<span class="m">Skills: ${(p.skills||[]).map(esc).join(', ')}</span>`:''}</span>${i?`<button class="b-sec" data-act="queueGo" data-p="${esc(p.id)}" title="Make this the next player">Make next</button>`:''}</div>`).join(''):'<p class="m">No more players in the order. Bring back an unsold player.</p>'}</div>`}
+function queueNext(pid){commit(s=>{normSeq(s);const cur=s.live&&s.live.status==='open'?s.live.pid:null;const l=[...s.players].sort((a,b)=>a.seq-b.seq);const i=l.findIndex(p=>p.id===pid);if(i<0)return;const [m]=l.splice(i,1);
+ let j=l.findIndex(p=>status(p.id)==='avail'&&p.id!==cur);if(j<0)j=l.length;l.splice(j,0,m);l.forEach((p,k)=>p.seq=k+1)});UI.pq='';const r=$('#pickres');if(r)r.innerHTML='';const q=$('#pickq');if(q)q.value='';toast((PM()[pid]?.name||'Player')+' is next')}
 function pickRes(){const q=norm(UI.pq).replace(/^#/,'');if(!q)return '';const open=S.live&&S.live.status==='open';
  const m=sorted().filter(x=>['avail','unsold'].includes(status(x.id))&&!(open&&S.live.pid===x.id)).filter(x=>norm(x.name).includes(q)||String(x.no)===q).slice(0,8);
- return m.length?m.map(x=>`<button class="pr" data-act="pickGo" data-p="${esc(x.id)}"><b>#${esc(x.no)}</b> ${esc(x.name)}<span class="m">${[x.age?x.age+' yrs':'',x.game].filter(Boolean).join(' · ')}${status(x.id)==='unsold'?' · unsold':''}</span></button>`).join(''):'<p class="m" style="margin:6px 2px">No available player matches</p>'}
+ return m.length?m.map(x=>`<div class="pr"><span class="prn"><b>#${esc(x.no)}</b> ${esc(x.name)}<span class="m">${[x.age?x.age+' yrs':'',x.game].filter(Boolean).join(' · ')}${status(x.id)==='unsold'?' · unsold':''}</span></span><button class="b-main" data-act="pickGo" data-p="${esc(x.id)}" ${open?'disabled':''}>Bring now</button><button class="b-sec" data-act="queueGo" data-p="${esc(x.id)}">Queue next</button></div>`).join(''):'<p class="m" style="margin:6px 2px">No available player matches</p>'}
 function squads(){const pm=PM(),last=Object.entries(S.sales).filter(([,s])=>s.status==='sold').sort((a,b)=>b[1].at-a[1].at)[0];
  return `<section class="board"><h3>Sold players</h3>${last?`<p class="lastsold">Last sold: <b>${esc(pm[last[0]]?.name)}</b> → ${esc(TM()[last[1].team]?.name)} for <b>${cr(last[1].price)}</b></p>`:''}
  <div class="sq">${S.teams.map(t=>{const s=team(t.id),op=ownerPlayer(t);return `<div class="sqc"><header>${logo(t)}<b>${esc(t.name)}</b><span class="m">${cr(s.left)} left</span></header>
@@ -543,7 +556,8 @@ ${vLiveSetup()}
  ${BAKED?`<section class="sec"><h3>Organiser (admin) login</h3><p class="m">Only this login opens the auctioneer screen. Saved on this laptop.</p><div class="form"><label>Admin username<input id="adm-u" value="${esc((admCred()||{}).u||'')}" autocapitalize="none" spellcheck="false" maxlength="40"></label><label>New password<input id="adm-p" type="password" maxlength="40" placeholder="leave empty to keep"></label></div>
  <div class="row2"><button class="b-sec" data-act="admSave">Save admin login</button><button class="b-uns" data-act="admOut">Log out</button></div></section>`:''}
  <section class="sec"><h3>Data & sharing</h3><p class="m">Everything is saved inside this browser on this device only. To move data to another device, use a backup or download a copy of the app with your data inside.</p>
- <div class="row2"><button class="b-main" data-act="saveApp">Download app copy with current data</button><button class="b-sec" data-act="backup">Export backup (.json)</button><label class="filebtn">Import backup<input type="file" accept=".json,application/json" id="restore"></label></div>
+ <div class="row2"><button class="b-main" data-act="saveApp">Download app copy with current data</button><button class="b-sec" data-act="backup">Export backup (.json)</button><label class="filebtn">Import backup<input type="file" id="restore"></label><label class="filebtn">Add new players from file<input type="file" id="addplayers"></label></div>
+ <p class="m">“Add new players from file” only adds players who are not in the app yet (matched by phone or name). Everything else — teams, owners, logins, retentions, results, photos — stays as it is.</p>
  <div class="row2"><button class="b-uns" data-act="resetAsk">Reset auction results</button><button class="b-uns" data-act="factoryAsk">Restore original file data</button></div></section>`}
 
 function vLiveSetup(){const c=S.liveCfg||{},fb=c.fb||{},on=LV.on,base=liveBase();
@@ -628,6 +642,14 @@ function render(){
 }
 
 /* ---------- images ---------- */
+function mergePlayers(list){const dig=s=>String(s||'').replace(/\D/g,'');const hasPh=new Set(S.players.map(p=>dig(p.phone)).filter(Boolean)),hasNm=new Set(S.players.map(p=>norm(p.name)));
+  const add=list.filter(p=>p&&p.name&&!(dig(p.phone)&&hasPh.has(dig(p.phone)))&&!hasNm.has(norm(p.name)));
+  if(!add.length){toast('No new players in that file — everyone is already in the app');return}
+  commit(s=>{const ids=new Set(s.players.map(p=>p.id));add.forEach(p=>{const q={...p};if(!q.id||ids.has(q.id))q.id=uid('p');ids.add(q.id);delete q.no;delete q.seq;q.skills=Array.isArray(q.skills)?q.skills:[];if(!okImg(q.photo))q.photo='';s.players.push(q)});
+   normSeq(s);const avail=[...s.players].sort((a,b)=>(+a.seq||1e9)-(+b.seq||1e9)).filter(p=>p.seq&&status(p.id)==='avail');const newOnes=s.players.filter(p=>!p.seq);
+   newOnes.forEach(np=>{const l=[...s.players].filter(p=>p.seq).sort((a,b)=>a.seq-b.seq);const av=l.filter(p=>status(p.id)==='avail');const at=av.length?av[Math.floor(Math.random()*(av.length+1))]:null;const idx=at?l.indexOf(at):l.length;l.splice(idx,0,np);l.forEach((p,k)=>p.seq=k+1)});
+   renumberAZ(s)});
+  modal(`<h3>${add.length} new player${add.length>1?'s':''} added</h3><p>${add.map(p=>esc(p.name)).join(', ')}</p><p class="m">All players were renumbered A–Z (now 1 to ${S.players.length}). New players were placed at random spots in the hidden auction order. Share a fresh Player list PDF so owners have the new numbers.</p><div class="row2"><button class="b-main" data-act="close">OK</button></div>`)}
 function shrink(file,maxW,maxH,type){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej();fr.onload=()=>{const img=new Image();img.onerror=()=>rej();img.onload=()=>{const s=Math.min(1,maxW/img.width,maxH/img.height);const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL(type,0.82))};img.src=fr.result};fr.readAsDataURL(file)})}
 
 /* ---------- player form ---------- */
@@ -676,6 +698,7 @@ const act={
  big:()=>{document.body.classList.toggle('big');try{document.body.classList.contains('big')?document.documentElement.requestFullscreen?.()?.catch(()=>{}):document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}},
  screen:()=>{const w=window.open(location.href.split('#')[0]+'#screen','stl-screen');if(!w)toast('Allow pop-ups, or use Projector view')},
  close:closeModal,
+ queueGo:b=>{if(status(b.dataset.p)==='unsold'){commit(s=>{delete s.sales[b.dataset.p]})}queueNext(b.dataset.p)},
  pickGo:b=>{if(S.live&&S.live.status==='open'){toast('Finish the current player first');return}UI.pq='';try{document.activeElement&&document.activeElement.blur()}catch(e){}openLot(b.dataset.p)},
  retain:b=>{try{document.activeElement&&document.activeElement.blur()}catch(e){}const tid=b.dataset.t,sel=document.getElementById('ret-'+tid);doRetain(tid,sel&&sel.value)},
  retainP:b=>{const sel=document.getElementById('pf-ret-team');if(doRetain(sel&&sel.value,b.dataset.p))closeModal()},
@@ -744,13 +767,14 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.team){const tm=S.teams.find(x=>x.id===t.dataset.t);if(tm){tm[t.dataset.team]=t.value.slice(0,40);save();clearTimeout(lvT);lvT=setTimeout(()=>lvPush(),600)}}});
 let lvT=null;
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='addplayers'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());const list=Array.isArray(v.players)?v.players:Array.isArray(v)?v:null;if(!list)throw 0;mergePlayers(list)}catch(err){toast('That file could not be read')}t.value='';return}
  if(t.dataset.seqto){const id=t.dataset.seqto,to=Math.max(1,Math.min(S.players.length,parseInt(t.value)||0));if(!to)return;t.blur();commit(s=>{normSeq(s);const l=[...s.players].sort((a,c)=>a.seq-c.seq),i=l.findIndex(p=>p.id===id);const [m]=l.splice(i,1);l.splice(to-1,0,m);l.forEach((p,k)=>p.seq=k+1)});return}
  if(t.id==='f'){UI.f=t.value;render()}
  if(t.dataset.team){setTimeout(()=>{const a=document.activeElement;if(!(a&&a.dataset&&a.dataset.team))render()},250)}
  if(t.id==='pick'&&t.value){if(S.live&&S.live.status==='open'){toast('Finish the current player first');t.value='';return}openLot(t.value)}
  if(t.id==='pfphoto'&&t.files[0]){try{modal.photo=await shrink(t.files[0],480,640,'image/jpeg');$('#pfpic').innerHTML=`<img src="${modal.photo}" alt="">`}catch(err){toast('Could not read that photo')}}
  if(t.dataset.logo&&t.files[0]){try{const d=await shrink(t.files[0],256,256,'image/png');commit(s=>{s.teams.find(x=>x.id===t.dataset.logo).logo=d});toast('Logo updated')}catch(err){toast('Could not read that image')}}
- if(t.id==='restore'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());if(!Array.isArray(v.players)||!Array.isArray(v.teams)||!v.cfg)throw 0;v.sales=v.sales||{};const prev=S;v.teams.forEach(t=>{const o=prev.teams.find(x=>x.id===t.id);if(o){t.user=t.user||o.user;t.pass=t.pass||o.pass;t.owner=t.owner||o.owner}});v.liveCfg=v.liveCfg||prev.liveCfg;v.cfg={retCost:30,retMax:1,ageReq:2,ageMin:50,ageOn:true,timer:0,...v.cfg};migrateSeq(v);S=v;bakeLive();save();if(LV.on){LV.pushed={};lvPush()}render();toast('Backup restored — '+S.players.length+' players')}catch(err){toast('That file is not a valid backup')}}
+ if(t.id==='restore'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());if(Array.isArray(v.players)&&(!Array.isArray(v.teams)||!v.cfg||v.kind==='stl-new-players')){mergePlayers(v.players);t.value='';return}if(!Array.isArray(v.players)||!Array.isArray(v.teams)||!v.cfg)throw 0;v.sales=v.sales||{};const prev=S;v.teams.forEach(t=>{const o=prev.teams.find(x=>x.id===t.id);if(o){t.user=t.user||o.user;t.pass=t.pass||o.pass;t.owner=t.owner||o.owner}});v.liveCfg=v.liveCfg||prev.liveCfg;v.cfg={retCost:30,retMax:1,ageReq:2,ageMin:50,ageOn:true,timer:0,...v.cfg};migrateSeq(v);S=v;bakeLive();save();if(LV.on){LV.pushed={};lvPush()}render();toast('Backup restored — '+S.players.length+' players')}catch(err){toast('That file is not a valid backup')}}
 });
 addEventListener('hashchange',render);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pickq'){e.preventDefault();const f=document.querySelector('#pickres [data-act=pickGo]');if(f)f.click()}});
