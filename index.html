@@ -449,6 +449,18 @@ body.lg .tbrow{background:var(--card);border-radius:14px;padding:8px;box-shadow:
 .tps{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}.tps button{display:grid;gap:1px;min-height:52px;border-radius:12px;font-size:13px;padding:6px}.tps small{font-size:11.5px;font-weight:700}
 .sp-pref{background:#e3f6d8;color:#256d14;border:2px solid #7cc35a}.sp-ok{background:rgba(10,30,60,.05);border:2px solid transparent}.sp-no{background:#ffe5e5;color:#b71c1c;border:2px solid #ef9a9a;text-decoration:none}
 .prr{display:grid;gap:6px}.prr div{display:flex;justify-content:space-between;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;font-size:14px}.prr em{color:#c62828;font-style:normal;font-weight:700}
+.top{position:relative}body:has(#toplog:not([style*="none"])) .top .brand{padding-right:92px}.toplog{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:6;min-height:34px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.35)}
+.lgh{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:16px}.lgh span{background:rgba(10,30,60,.08);border-radius:99px;padding:1px 9px;font-size:12.5px}
+.lgcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.lgc{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(10,30,60,.06),0 6px 18px rgba(10,30,60,.08)}
+.lgc header{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff;background:linear-gradient(90deg,#0d2a52,#1c4f8f)}.lgc.ref header{background:linear-gradient(90deg,#6a3d00,#b36b00)}
+.lgc-av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:18px;flex:none}
+.lgc-h{min-width:0;flex:1}.lgc-h b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lgc-h em{font-style:normal;font-size:11px;background:var(--ball);color:var(--ballink);border-radius:6px;padding:1px 6px;margin-left:4px}.lgc-h small{opacity:.85;font-size:12px}
+.lgc-st{font-size:11.5px;font-weight:800;border-radius:99px;padding:3px 9px;white-space:nowrap}.lgc-st.ok{background:#dff3d1;color:#2c6b12}.lgc-st.no{background:#ffe0e0;color:#b71c1c}
+.lgc-b{padding:10px 12px 12px;display:grid;gap:8px}.lgc-b label{display:grid;gap:3px;font-size:12.5px;font-weight:700}.lgc-b input{width:100%}
+.lgc-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lgc-w{margin:0;color:#c62828;font-size:12.5px;font-weight:600}
+.lgc-f{display:flex;justify-content:space-between;align-items:center;gap:8px}.lgc-del{background:#ffe9e9;color:#b71c1c}
+.lgadd{margin-top:10px;width:100%}
 .srl{display:grid;gap:8px}.sr{background:var(--card);border-radius:16px;padding:10px 12px;display:grid;gap:8px;box-shadow:0 1px 3px rgba(10,30,60,.1);border:2px solid transparent}
 .sr.sel{border-color:var(--court);background:color-mix(in srgb,var(--court) 8%,var(--card))}.sr.tgt .sw{background:var(--court);color:#fff}
 .sr-in{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:6px}.sr-in input{width:100%;min-height:40px}
@@ -474,6 +486,7 @@ body.lg .tbrow{background:var(--card);border-radius:14px;padding:8px;box-shadow:
   <h1 id="title">Auction</h1>
   <div class="who" id="who">Offline · saved on this device</div>
  </div>
+ <button id="toplog" class="toplog" data-act="logoutAsk" style="display:none">⎋ Log out</button>
  <nav id="nav"></nav>
 </header>
 <main>
@@ -691,6 +704,7 @@ function goHelper(){ADMX.mode='helper';clearInterval(ADMX.hbI);hbWatch();try{LV.
   ['sales','live','players','teams','matches'].forEach(k=>LV.root.child('state/'+k).on('value',s=>{let v=s.val();if(k==='players'||k==='teams')v=arr(v);if(k==='matches')v=arr(v).map(fixM);if(k==='sales')v=v||{};if(k==='live'&&v)v={...v,bids:arr(v.bids)};ADMX.st[k]=v;rebuild()}));
   LV.root.child('aop').on('child_removed',s=>{ADMX.pend.delete(s.key)})}
  rebuild();liveStatus()}
+function topLog(){const b=document.getElementById('toplog');if(!b)return;const on=ROLE==='admin'||(ROLE==='owner'&&!!OWN.team);b.style.display=on&&!document.body.classList.contains('big')?'':'none'}
 function cardAlert(){if(ROLE!=='admin'&&ROLE!=='owner')return;const ids=arr(S.matches).flatMap(m=>arr(m.cards).filter(c=>c.pend).map(c=>m.id+c.t+c.c+c.at));const nw=ids.filter(x=>!(cardAlert.seen||new Set()).has(x));cardAlert.seen=new Set(ids);if(nw.length&&cardAlert.ready){try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}try{const A=window.AudioContext||window.webkitAudioContext;const c=cardAlert.ac||(cardAlert.ac=new A());const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.25)}catch(e){}}cardAlert.ready=true}
 function rebuild(){if(ADMX.mode!=='helper')return;const p=ADMX.priv;if(!p){ADMX.base=null;render();return}
  const ph=Object.fromEntries(ADMX.st.players.map(x=>[x.id,x.photo||''])),lg=Object.fromEntries(ADMX.st.teams.map(x=>[x.id,x.logo||'']));
@@ -708,12 +722,18 @@ async function takeCtl(){if(ADMX.busy)return;if(ADMX.mode!=='helper'||!ADMX.priv
  await new Promise(r=>setTimeout(r,400));
  await LV.root.child('lock').set({dev:DEV,nm:devName(),who:meName(),at:LV.fb.database.ServerValue.TIMESTAMP});
  ADMX.pend.clear();await DB.put(S);closeModal();toast('This device is now running the auction');goActive()}finally{ADMX.busy=false}}
-function vLogins(){return `<section class="sec"><h3>Organisers (admin logins)</h3><p class="m">Every organiser gets their own username and password and can log in on any device. One device is the main device; the others are helpers who can check lists and fix mistakes. <b>Referees</b> only see Matches & Table: they do the toss, tap the points and can undo them. You are logged in as <b>${esc(meName())}</b>.</p>
- ${(S.admins||[]).map(a=>`<div class="arow"><label>Name<input data-adm="name" data-i="${esc(a.id)}" value="${esc(a.name||'')}" maxlength="30" placeholder="e.g. Neer"></label><label>Username<input data-adm="u" data-i="${esc(a.id)}" value="${esc(a.u||'')}" maxlength="30" autocapitalize="none" spellcheck="false" placeholder="e.g. neer"></label><label>Password<input data-adm="pass" data-i="${esc(a.id)}" value="${esc(a.pass||'')}" maxlength="30" placeholder="min 4 characters"></label><label>Role<select data-adm="role" data-i="${esc(a.id)}"><option value="org" ${a.role!=='ref'?'selected':''}>Organiser</option><option value="ref" ${a.role==='ref'?'selected':''}>Referee</option></select></label><button class="b-sec" data-act="admDel" data-i="${esc(a.id)}" ${(S.admins||[]).length<2?'disabled':''}>Remove</button></div>`).join('')||'<p class="m">Confirm your password (box on top) to set up organiser logins.</p>'}
- ${(S.admins||[]).some(a=>String(a.pass||'').trim().length<4||!norm(a.u))?'<p class="low">Logins with an empty username or a password shorter than 4 characters do not work yet.</p>':''}
- ${(()=>{const d=(S.admins||[]).map(a=>norm(a.u)).filter(Boolean);return d.length!==new Set(d).size?'<p class="low">Two organisers have the same username — give each a different one.</p>':''})()}
- <div class="row2"><button class="b-main" data-act="admAdd" ${(S.admins||[]).length?'':'disabled'}>+ Add organiser</button><button class="b-sec" data-act="admAdd" data-role="ref" ${(S.admins||[]).length?'':'disabled'}>+ Add referee</button><button class="b-uns" data-act="admOut">Log out of this device</button></div></section>`}
-
+function vLogins(){const L=S.admins||[],me=norm(meU()),dup=(()=>{const c={};L.forEach(a=>{const u=norm(a.u);if(u)c[u]=(c[u]||0)+1});return c})();
+ const card=a=>{const ref=a.role==='ref',u=norm(a.u),ok=u&&String(a.pass||'').trim().length>=4&&dup[u]===1,isMe=u&&u===me;
+  return `<div class="lgc ${ref?'ref':'org'}"><header><span class="lgc-av">${ref?'🏁':'⭐'}</span><div class="lgc-h"><b>${esc(a.name||(ref?'New referee':'New organiser'))}${isMe?' <em>you</em>':''}</b><small>${ref?'Referee · matches & scoring only':'Organiser · full access'}</small></div><span class="lgc-st ${ok?'ok':'no'}">${ok?'✓ Ready':'Not ready'}</span></header>
+  <div class="lgc-b"><label>Name<input data-adm="name" data-i="${esc(a.id)}" value="${esc(a.name||'')}" maxlength="30" placeholder="${ref?'e.g. Referee Court 1':'e.g. Neer'}"></label>
+  <div class="lgc-2"><label>Username<input data-adm="u" data-i="${esc(a.id)}" value="${esc(a.u||'')}" maxlength="30" autocapitalize="none" spellcheck="false" placeholder="${ref?'e.g. ref1':'e.g. neer'}"></label><label>Password<input data-adm="pass" data-i="${esc(a.id)}" value="${esc(a.pass||'')}" maxlength="30" placeholder="min 4 characters"></label></div>
+  ${!u?'<p class="lgc-w">Add a username</p>':dup[u]>1?'<p class="lgc-w">This username is already used by another login</p>':String(a.pass||'').trim().length<4?'<p class="lgc-w">Password needs at least 4 characters</p>':''}
+  <div class="lgc-f"><div class="seg">${[['org','Organiser'],['ref','Referee']].map(([k,l])=>`<button class="${(a.role||'org')===k?'on':''}" data-act="admRole" data-i="${esc(a.id)}" data-v="${k}">${l}</button>`).join('')}</div>${isMe||(!ref&&L.filter(x=>x.role!=='ref').length<2)?'':`<button class="mini lgc-del" data-act="admDel" data-i="${esc(a.id)}">Remove</button>`}</div></div></div>`};
+ const orgs=L.filter(a=>a.role!=='ref'),refs=L.filter(a=>a.role==='ref');
+ return `<section class="sec"><h3>Logins</h3><p class="m">Each person gets their own card. <b>Organisers</b> can do everything. <b>Referees</b> only see Matches & Table — they do the toss, tap points and undo. You are logged in as <b>${esc(meName())}</b>.</p>
+ ${L.length?`<h4 class="lgh">⭐ Organisers <span>${orgs.length}</span></h4><div class="lgcs">${orgs.map(card).join('')}</div><button class="b-main lgadd" data-act="admAdd">+ Add organiser</button>
+ <h4 class="lgh">🏁 Referees <span>${refs.length}</span></h4><div class="lgcs">${refs.map(card).join('')||'<p class="m">No referees yet.</p>'}</div><button class="b-sec lgadd" data-act="admAdd" data-role="ref">+ Add referee</button>`:'<p class="m">Confirm your password (box on top) to set up logins.</p>'}
+ <div class="row2" style="margin-top:14px"><button class="b-uns" data-act="admOut">Log out of this device</button></div></section>`}
 /* ---------- viewers (projector / owner phones) ---------- */
 async function lvView(){
  S={cfg:{...SEED.cfg},teams:[],players:[],sales:{},live:null,matches:[],_got:0};render();
@@ -1069,6 +1089,7 @@ function render(){
  const ttl=isLeague()?'League':'Auction';document.title=`${S.cfg.title} ${S.cfg.season} ${ttl}`;
  $('#title').innerHTML=`${esc(S.cfg.title)} <span class="s5">${esc(S.cfg.season)}</span> ${ttl}`;
  if(ROLE==='owner'){const fa=document.activeElement,fid=fa&&fa.id,fp=fa&&fa.selectionStart;const lk=luKeep();$('#nav').innerHTML='';$('#view').innerHTML=vOwner();luRestore(lk);if(fid==='oq'||fid==='ownuser'||fid==='ownpin'){const el=document.getElementById(fid);if(el){el.focus();try{el.setSelectionRange(fp,fp)}catch(e){}}}tick();return}
+ topLog();
  if(ROLE==='fan'){$('#nav').innerHTML='';$('#view').innerHTML=vFan();return}
  if(ROLE==='screen'&&JOIN){$('#nav').innerHTML='';$('#view').innerHTML=((S._got&6)===6)?vAuction():'<p class="note">Connecting to the live auction…</p>';tick();return}
  if(ROLE==='admin'&&ADMX.mode==='helper'&&!ADMX.base){document.body.classList.remove('tvon');$('#nav').innerHTML='';$('#view').innerHTML=`<div class="own-wrap" style="max-width:560px"><img class="biglogo" src="${STL_LOGO}" alt=""><h2 class="oh" style="text-align:center">Helper mode</h2><p>${ADMX.K?'Loading the auction data from the device that runs the auction…':'This login needs to be refreshed.'}</p><p class="m">If this stays for long: the device running the auction must be open with internet. If organiser passwords were changed, log out and log in again.</p><div class="row2"><button class="b-sec" data-act="admOut">Log out</button></div></div>`;return}
@@ -1078,7 +1099,7 @@ function render(){
  if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.type!=='search'&&render.last===v&&(v==='setup'||v==='matches'))return;
  const sel=a&&a.id,pos=a&&a.selectionStart;
  $('#view').innerHTML=({auction:vAuction,matches:vMatches,table:vLgTable,teams:()=>isLeague()?`<h2 class="sh">Teams</h2>`+squadsHtml():vTeams(),players:vPlayers,setup:()=>isLeague()?vLeagueSet()+(BAKED?vLogins():'')+`<details class="tools"><summary>Auction, teams, players & data tools</summary><div class="tbtns"><a class="b-sec" style="display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;text-decoration:none;min-height:40px" href="#auction">Open auction screen</a><a class="b-sec" style="display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;text-decoration:none;min-height:40px" href="#players">Player list & PDFs</a></div>${vSetup()}</details>`:vSetup()})[v]();
- render.last=v;tick();if(ROLE==='admin')liveStatus();cardAlert();
+ render.last=v;tick();if(ROLE==='admin')liveStatus();cardAlert();topLog();
  if(sel==='q'||sel==='pickq'){const el=document.getElementById(sel);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
 }
 
@@ -1610,6 +1631,9 @@ const act={
   try{if(k==='list')await listPdf(ph,sty);else await teamsPdf(tid?[tid]:S.teams.map(x=>x.id),ph)}catch(e){toast(String(e&&e.message||e).includes('load')?'PDF needs internet — connect and try again':'Could not make the PDF')}},
  admAdd:b=>commit(s=>{s.admins=s.admins||[];s.admins.push({id:uid('a'),name:b&&b.dataset&&b.dataset.role==='ref'?'Referee '+(s.admins.filter(x=>x.role==='ref').length+1):'',u:'',pass:'',role:b&&b.dataset&&b.dataset.role==='ref'?'ref':'org'})}),
  admDel:b=>{const a=(S.admins||[]).find(x=>x.id===b.dataset.i);modal(`<h3>Remove ${esc(a&&(a.name||a.u)||'this organiser')}?</h3><p>Their login stops working on every device.</p><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-uns" data-act="admDelGo" data-i="${esc(b.dataset.i)}">Remove</button></div>`)},
+ logoutAsk:()=>modal(`<h3>Log out of this device?</h3><p class="m">${ROLE==='owner'?'You will need your team username and password to log in again.':'You will need your username and password to log in again.'}</p><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-uns" data-act="${ROLE==='owner'?'ownOutGo':'admOut'}">Log out</button></div>`),
+ ownOutGo:()=>{closeModal();act.ownOut()},
+ admRole:b=>commit(s=>{const a=(s.admins||[]).find(x=>x.id===b.dataset.i);if(a)a.role=b.dataset.v}),
  admDelGo:b=>{closeModal();commit(s=>{if((s.admins||[]).length>1)s.admins=s.admins.filter(x=>x.id!==b.dataset.i)})},
  admOut:()=>{try{localStorage.removeItem(ADMK+':in')}catch(e){}location.hash='';location.reload()},
  liveSave:()=>{readLiveForm();toast('Saved');render()},
