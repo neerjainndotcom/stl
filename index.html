@@ -190,11 +190,12 @@ textarea{width:100%;min-height:160px;font-size:14px;border:1px solid var(--line)
 .edit-photo{display:flex;gap:12px;align-items:center}
 .edit-photo .pic{width:84px;height:112px;border-radius:10px;overflow:hidden;flex:none;background:var(--court2)}
 .edit-photo .pic img{width:100%;height:100%;object-fit:cover}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:16px;z-index:9}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:12px;z-index:40}
 .modal.on{display:grid}
-.modal>div{background:var(--bg);border-radius:16px;padding:20px;max-width:600px;width:100%;max-height:92vh;overflow:auto}
+.modal>div{background:var(--bg);border-radius:16px;padding:18px;max-width:600px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;-webkit-overflow-scrolling:touch}
 .modal h3{font-size:24px;margin-bottom:8px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:calc(100vw - 32px)}
+@media(max-width:760px){body.lg .toast{bottom:calc(90px + env(safe-area-inset-bottom))}}
 .toast.on{opacity:1}
 .scroll{overflow-x:auto}
 body.big .top,body.big .ctrl,body.big .note,body.big .unsold-box{display:none}
@@ -457,6 +458,8 @@ body.lg .tbrow{background:var(--card);border-radius:14px;padding:8px;box-shadow:
 .hist{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px;font-size:13px}.hist li{background:rgba(10,30,60,.04);border-radius:10px;padding:6px 10px}
 .pcard[data-hold]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;overflow:hidden;touch-action:manipulation}
 .pcard[data-hold]::after{content:'';position:absolute;left:0;bottom:0;height:5px;width:0;background:#e65100}.pcard.holding::after{width:100%;transition:width 1s linear}.pcard.holding{transform:scale(.97)}
+.mhd{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-18px;background:var(--bg);padding:6px 0;margin-top:-6px;z-index:2}.mhd h3{margin:0}
+.pcards.sm{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.pcards.sm .pcard{min-height:0;padding:8px;margin:0;font-size:13px}.pcards.sm .pcard b{font-size:13.5px;line-height:1.2}.pcards.sm .pcard i{font-size:11.5px}
 .lgh{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:16px}.lgh span{background:rgba(10,30,60,.08);border-radius:99px;padding:1px 9px;font-size:12.5px}
 .lgcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
 .lgc{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(10,30,60,.06),0 6px 18px rgba(10,30,60,.08)}
@@ -1630,7 +1633,7 @@ const LGACT={
   if(!arr(m.cards).some(y=>y.pend))m.cards=arr(m.cards).map(y=>!y.pend&&y.tb===b.dataset.tb&&y.pt===k&&!y.in?{...y,pend:true,pt:null,won:null}:y)},true),
  scEdit:b=>{if(isLocked(MID(b.dataset.m))){toast('Signed by both captains — locked');return}const m=MID(b.dataset.m),tb=LG().tbs.find(x=>x.id===b.dataset.tb),s=scOf(m,tb.id);modal(`<h3>${esc(tb.name)} score</h3><p class="m">Both scores must add up to ${tb.pts}.</p><div class="mmeta"><label>${esc(TM()[m.a]?.name||'A')}<input type="number" id="sc-a" min="0" max="${tb.pts}" value="${+s.a||0}"></label><label>${esc(TM()[m.b]?.name||'B')}<input type="number" id="sc-b" min="0" max="${tb.pts}" value="${+s.b||0}"></label></div><div class="row2"><button class="b-sec" data-act="close">Cancel</button><button class="b-main" data-act="scEditGo" data-m="${esc(m.id)}" data-tb="${tb.id}">Save</button></div>`)},
  scEditGo:b=>{const tb=LG().tbs.find(x=>x.id===b.dataset.tb),a=Math.max(0,parseInt($('#sc-a').value)||0),c=Math.max(0,parseInt($('#sc-b').value)||0);if(a+c>tb.pts){toast(`Total cannot be more than ${tb.pts}`);return}closeModal();commit(s=>{const m=s.matches.find(x=>x.id===b.dataset.m);m.sc=m.sc||{};const o=scOf(m,tb.id);logM(m,`Score typed in ${tb.name}: ${+o.a||0}–${+o.b||0} → ${a}–${c}`);m.sc[tb.id]={a,b:c,log:[...Array(a).fill('a'),...Array(c).fill('b')]};if(m.status==='exchanged'&&a+c)m.status='live'});if(a+c<tb.pts)toast(`Saved — ${tb.pts-a-c} points still to play`)},
- cardAsk:b=>{const m=MID(b.dataset.m),tb=b.dataset.tb,g=LG(),tm=TM();modal(`<h3>⚡ Power card</h3><p class="m">${esc(g.tbs.find(x=>x.id===tb)?.name||'')}</p>${[m.a,m.b].map(tid=>`<h4>${esc(tm[tid]?.name||'')}</h4><div class="pcards">${g.cards.map(c=>{const left=(+c.per||1)-cardUsed(m,tid,c.id);return `<button class="pcard" data-act="${c.kind==='sub'?'subAsk':'cardGo'}" data-m="${esc(m.id)}" data-t="${esc(tid)}" data-c="${esc(c.id)}" data-tb="${esc(tb)}" ${left>0?'':'disabled'}><b>${esc(c.name)}</b><i>${left>0?left+' left':'used'}</i></button>`}).join('')}</div>`).join('')}<div class="row2"><button class="b-sec" data-act="close">Close</button></div>`)},
+ cardAsk:b=>{const m=MID(b.dataset.m),tb=b.dataset.tb,g=LG(),tm=TM();modal(`<div class="mhd"><h3>⚡ Power card</h3><button class="mini" data-act="close">✕ Close</button></div><p class="m">${esc(g.tbs.find(x=>x.id===tb)?.name||'')}</p>${[m.a,m.b].map(tid=>`<h4>${esc(tm[tid]?.name||'')}</h4><div class="pcards sm">${g.cards.map(c=>{const left=(+c.per||1)-cardUsed(m,tid,c.id);return `<button class="pcard" data-act="${c.kind==='sub'?'subAsk':'cardGo'}" data-m="${esc(m.id)}" data-t="${esc(tid)}" data-c="${esc(c.id)}" data-tb="${esc(tb)}" ${left>0?'':'disabled'}><b>${esc(c.name)}</b><i>${left>0?left+' left':'used'}</i></button>`}).join('')}</div>`).join('')}<div class="row2"><button class="b-sec" data-act="close">Close</button></div>`)},
  cardGo:b=>{const m=MID(b.dataset.m),c={id:b.dataset.c};const e=cardApply(m,b.dataset.t,c,true);if(e){toast(e);return}closeModal();commit(s=>cardApply(s.matches.find(x=>x.id===m.id),b.dataset.t,c,false),true);toast('Power card recorded')},
  subAsk:b=>{const m=MID(b.dataset.m),tid=b.dataset.t,tb=b.dataset.tb||'',g=LG(),sl=slotsOf(m,tid),inM=new Set(Object.values(sl).flatMap(arr));
   modal(`<h3>Save Me — ${esc(TM()[tid]?.name||'')}</h3><div class="mmeta"><label>Tiebreak<select id="sm-tb">${g.tbs.filter(t=>!tbDone(m,t.id)).map(t=>`<option value="${t.id}" ${t.id===tb?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
