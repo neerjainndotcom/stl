@@ -489,6 +489,7 @@ body.lg .tbrow{background:var(--card);border-radius:14px;padding:8px;box-shadow:
 .sp-srv{margin:6px 0 4px;padding:8px 10px;border-radius:10px;background:#eef7d0;font-size:13px;line-height:1.4}.sp-srv b{font-weight:800}.sp-pick{margin:6px 0;padding:8px 10px;border-radius:10px;border:2px dashed #e0a800;background:#fff8e1;font-size:13px}.sp-pick .row2{margin-top:6px}.srvl{margin:-4px 0 8px}
 .sp-pick.later{border-style:dotted;background:#f8fafc;border-color:#cbd5e1}.sp-pick.now{border:2px solid #dc2626;background:#fef2f2}
 .sdiv{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 2px;padding:10px 14px;border-radius:12px;font-weight:800;font-size:15px;letter-spacing:.02em}.sdiv small{font-weight:600;font-size:12px;opacity:.85}.sdiv.am{background:linear-gradient(90deg,#fff4d6,#ffe9b0);color:#7a4a00}.sdiv.pm{background:linear-gradient(90deg,#1b3270,#0c1a3a);color:#fff}.mgrid>.sdiv:first-child{margin-top:4px}
+.mustbox{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fef2f2;border:2px solid #dc2626;color:#7f1d1d;font-size:13.5px;line-height:1.45}.mustbox.ok{background:#ecfdf5;border-color:#16a34a;color:#14532d}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1224,11 +1225,14 @@ function luCheck(m,tid,slots,cov=true,ovr=false){const g=LG(),rn=RN(tid),cnt={};
   if(tb.age==='one'&&!l.some(id=>(+rn[id].age||0)>=ageMin()))return `${tb.name}: at least one player must be ${ageMin()}+`
   if(tb.age==='split'&&!splitOk(l.map(id=>rn[id])))return `${tb.name}: one player must be ${ageMin()}+ and the other below ${ageMin()}`}
  const over=Object.keys(cnt).filter(id=>cnt[id]>(+g.maxPM||1));if(over.length&&!ovr)return `${over.map(id=>rn[id].name).join(', ')} can play only ${+g.maxPM||1} tiebreak${(+g.maxPM||1)>1?'s':''} per match`;
- if(cov&&m.stage==='league'&&(+g.minTB||0)>0){const pl=played(tid,m.id),still=roster(tid).filter(p=>(pl[p.id]||0)<(+g.minTB)&&!cnt[p.id]);
-  const rest=MS().filter(x=>x.stage==='league'&&x.id!==m.id&&x.status==='upcoming'&&(x.a===tid||x.b===tid)).length,K=g.tbs.reduce((a,t)=>a+t.n,0);
-  if(still.length>rest*K)return `Every player must play at least ${+g.minTB} tiebreak. Not played yet: ${still.map(p=>p.name).join(', ')} — include ${still.length-rest*K} more of them in this match.`}
+ if(cov&&m.stage==='league'&&(+g.minTB||0)>0&&!ovr){const mt=mustPlay(tid,m),still=mt.still.filter(p=>!cnt[p.id]);
+  if(still.length>mt.cap)return mt.cap===0?`This is your last league match. ${still.map(p=>p.name).join(', ')} ${still.length>1?'have':'has'} not played any tiebreak yet. Every player must play at least ${+g.minTB} tiebreak, so put ${still.length>1?'them':'this player'} in a tiebreak to submit.`:`Every player must play at least ${+g.minTB} tiebreak. Not played yet: ${still.map(p=>p.name).join(', ')} — include ${still.length-mt.cap} more of them in this match.`}
  return ''}
 const splitOk=ps=>{const o=ps.filter(p=>(+p.age||0)>=ageMin()).length;return o>=1&&o<ps.length};
+/* min-tiebreak rule: players who have not played (or are not already in another submitted lineup) and how many places are left in this team's other league matches */
+function mustPlay(tid,m){const g=LG(),pl=played(tid,m.id),K=g.tbs.reduce((a,t)=>a+t.n,0);let cap=0;
+ MS().forEach(x=>{if(x.stage!=='league'||x.id===m.id||x.status!=='upcoming'||(x.a!==tid&&x.b!==tid))return;const sl=x.lu&&x.lu[tid]&&x.lu[tid].slots;if(sl&&Object.keys(sl).length){for(const k in sl)arr(sl[k]).forEach(id=>pl[id]=(pl[id]||0)+1)}else cap+=K});
+ return {still:roster(tid).filter(p=>(pl[p.id]||0)<(+g.minTB||0)),cap}}
 function yetToPlay(tid,m){const g=LG();if(!(+g.minTB))return [];const pl=played(tid,m&&m.id);return roster(tid).filter(p=>(pl[p.id]||0)<(+g.minTB))}
 /* scores */
 const scOf=(m,tb)=>(m.sc&&m.sc[tb])||{a:0,b:0,log:[]};
@@ -1319,11 +1323,12 @@ function mCard(m,myTid){const t=mTot(m),show=m.status!=='upcoming'&&(t.a||t.b||m
  if(mine&&m.status==='upcoming')cta=luDone(m,myTid)?'<span class="mc-cta ok">Lineup submitted ✓</span>':'<span class="mc-cta">Submit your lineup →</span>';
  if(mine&&m.status==='done'&&!signOk(m,myTid))cta='<span class="mc-cta">Sign the score sheet →</span>';
  return `<button class="mc ${m.status} ${mine?'mine':''} ${isMgr()&&(fixCheck.cache||{})[m.id]?'bad':''}" data-act="mOpen" data-m="${esc(m.id)}"><div class="mc-top"><span class="mc-no">${esc(m.stage==='league'?'M'+m.no:STG[m.stage])}</span><span class="mc-when">${esc(whenTxt(m))}</span>${pill(m)}</div>${side('a')}${side('b')}${cta}</button>`}
+const byWhen=(a,b)=>((a.stage==='league'?0:1)-(b.stage==='league'?0:1))||String(a.date||'zz').localeCompare(String(b.date||'zz'))||String(a.time||'zz').localeCompare(String(b.time||'zz'))||String(a.court||'').localeCompare(String(b.court||''))||(a.no-b.no);
 function dayKeys(){const ks=[...new Set(MS().filter(m=>m.stage==='league').map(m=>m.date||'zz'))].sort();if(MS().some(m=>m.stage!=='league'))ks.push('po');return ks}
 function dayLabel(k){return k==='po'?'Playoffs':k==='zz'?'Date TBA':fmtD(k)}
-function pickDay(){const ks=dayKeys();if(UI.day&&ks.includes(UI.day))return UI.day;const today=new Date().toISOString().slice(0,10);if(ks.includes(today))return today;const nx=MS().find(m=>m.status!=='done');if(nx)return nx.stage==='league'?(nx.date||'zz'):'po';return ks[0]}
+function pickDay(){const ks=dayKeys();if(UI.day&&ks.includes(UI.day))return UI.day;const today=new Date().toISOString().slice(0,10);if(ks.includes(today))return today;const nx=MS().filter(m=>m.status!=='done').sort(byWhen)[0];if(nx)return nx.stage==='league'?(nx.date||'zz'):'po';return ks[0]}
 function vHome(myTid){const ms=MS();if(!ms.length)return `<div class="empty"><img src="${STL_LOGO}" alt=""><h3>Fixtures coming soon</h3><p class="m">${isMgr()?'Create the fixtures below.':'The organisers will publish the fixtures here.'}</p></div>${isMgr()?fixTools():''}`;
- const live=ms.filter(m=>m.status==='live'||(m.status==='exchanged')),mine=myTid?ms.filter(m=>(m.a===myTid||m.b===myTid)&&m.status!=='done'):[],day=pickDay();
+ const live=ms.filter(m=>m.status==='live'||(m.status==='exchanged')),mine=myTid?ms.filter(m=>(m.a===myTid||m.b===myTid)&&m.status!=='done').sort(byWhen):[],day=pickDay();
  const list=ms.filter(m=>day==='po'?m.stage!=='league':(m.stage==='league'&&(m.date||'zz')===day)).sort((a,b)=>String(a.time).localeCompare(String(b.time))||a.no-b.no);
  return `${mine.length?`<h2 class="sh">Your next match</h2>${mCard(mine[0],myTid)}`:''}
  ${live.length?`<h2 class="sh"><span class="dotlive"></span>Live now</h2><div class="mgrid">${live.map(m=>mCard(m,myTid)).join('')}</div>`:''}
@@ -1390,8 +1395,9 @@ function picker(m,tid,forOwner){const g=LG(),L=luState(m,tid),rn=roster(tid),pl=
    return `<button type="button" class="chip ${on?'on':''} ${why&&why!=='full'?'off':''}" data-act="luPick" data-tb="${tb.id}" data-p="${esc(p.id)}" ${why&&!on?'disabled':''}>${esc(p.name)}${p.owner?' <small>owner</small>':''}${p.age?` <i class="${old?'b50':''}">${p.age}</i>`:''}${(pl[p.id]||0)<(+g.minTB||0)&&m.stage==='league'?'<s>★</s>':''}${why&&why!=='full'&&!on?`<u>${esc(why)}</u>`:''}</button>`}).join('');
   return `<div class="pk"><div class="pk-h"><b>${esc(tb.name)}</b><span>${sel.length}/${tb.n}${rule?' · '+rule:''}</span></div><div class="pk-sel">${Array.from({length:tb.n},(_,i)=>sel[i]?`<span class="slot on">${esc(RN(tid)[sel[i]]?.name||'')}</span>`:'<span class="slot">empty</span>').join('')}</div><div class="chips2">${chips}</div></div>`};
  const y=g.minTB&&m.stage==='league'?rn.filter(p=>(pl[p.id]||0)<(+g.minTB)):[];
- return `<div class="pkw">${g.tbs.map(card).join('')}
- ${y.length?`<p class="m">★ = hasn't played a tiebreak yet (${y.length}). Every player must play at least ${+g.minTB}.</p>`:''}
+ const mustTop=((()=>{if(!(+g.minTB)||m.stage!=='league')return '';const mt=mustPlay(tid,m);if(mt.cap===0&&mt.still.length){const left=mt.still.filter(p=>!where[p.id]);return `<div class="mustbox ${left.length?'':'ok'}">${left.length?`⚠️ <b>Last league match.</b> These players have not played any tiebreak yet and <b>must play in this match</b>: ${left.map(p=>`<b>${esc(p.name)}</b>`).join(', ')}. You cannot submit until each of them is in a tiebreak.`:`✓ Everyone who had not played yet is in this lineup.`}</div>`}return ''})());
+ return `<div class="pkw">${mustTop}${g.tbs.map(card).join('')}
+ ${y.length&&!(mustTop)?`<p class="m">★ = hasn't played a tiebreak yet (${y.length}). Every player must play at least ${+g.minTB}.</p>`:''}
  ${!forOwner?`<label class="ckrow"><span><input type="checkbox" data-act="luOvr" ${L.ovr?'checked':''}> Special case: allow a player in more than ${maxPM} tiebreak${maxPM>1?'s':''}</span></label>`:''}
  <p class="lerr">${esc(L.err||'')}</p><div class="row2">${forOwner?'':`<button class="b-sec" data-act="luCancel">Cancel</button>`}<button class="b-main" data-act="luSend">${forOwner?'Submit lineup':'Save lineup'}</button></div></div>`}
 /* toss panel */
